@@ -31,13 +31,15 @@ const SHOE_AGES = [
   "24개월 이상",
 ];
 
-type ModalKey = null | "brand" | "model" | "distance" | "type";
+type ModalKey = null | "brand" | "model" | "distance" | "type" | "shoeAge";
 
 export default function StatsPage() {
   const { currentShoe, profile, saveStats } = useAppState();
   const [open, setOpen] = useState<ModalKey>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [pendingOpen, setPendingOpen] = useState<"brand" | "model" | null>(null);
+  const [messageOpen, setMessageOpen] = useState(false);
+  const [messageText, setMessageText] = useState("");
   const [saving, setSaving] = useState(false);
   const [isRunning, setIsRunning] = useState(true);
   const [value, setValue] = useState({
@@ -82,6 +84,11 @@ export default function StatsPage() {
         shoeCons: profile?.shoeCons ?? [],
         isRunning,
       });
+      setMessageText("러닝 데이터가 저장되었습니다.");
+      setMessageOpen(true);
+    } catch {
+      setMessageText("저장 중 오류가 발생했습니다. 다시 시도해 주세요.");
+      setMessageOpen(true);
     } finally {
       setSaving(false);
     }
@@ -119,30 +126,20 @@ export default function StatsPage() {
             value={value.model || "모델을 선택해주세요"}
             onPress={() => requestShoeChange("model")}
           />
-          <View style={styles.ageWrap}>
-            <Text style={styles.rowLabel}>Shoe Age</Text>
-            <View style={styles.ageList}>
-              {SHOE_AGES.map((option) => {
-                const active = value.shoeAge === option;
-                return (
-                  <Pressable
-                    key={option}
-                    onPress={() => setValue((prev) => ({ ...prev, shoeAge: option }))}
-                    style={[styles.agePill, active ? styles.agePillActive : null]}
-                  >
-                    <Text style={[styles.ageText, active ? styles.ageTextActive : null]}>
-                      {option}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-          </View>
+          <SelectRow
+            label="Shoe Age"
+            value={value.shoeAge || "사용기간을 선택해주세요"}
+            onPress={() => setOpen("shoeAge")}
+          />
         </SectionCard>
 
-        <Pressable onPress={handleSave} style={styles.saveButton}>
-          <Text style={styles.saveButtonLabel}>{saving ? "Saving..." : "Save"}</Text>
-        </Pressable>
+        <RunningStatusCard isRunning={isRunning} onChange={setIsRunning} />
+
+        <View style={styles.saveRow}>
+          <Pressable disabled={saving} onPress={handleSave} style={styles.saveButton}>
+            <Text style={styles.saveButtonLabel}>{saving ? "Saving..." : "Save"}</Text>
+          </Pressable>
+        </View>
       </ScrollView>
 
       <OptionModal
@@ -194,6 +191,17 @@ export default function StatsPage() {
           setOpen(null);
         }}
       />
+      <OptionModal
+        open={open === "shoeAge"}
+        options={SHOE_AGES}
+        title="Shoe Age"
+        value={value.shoeAge}
+        onClose={() => setOpen(null)}
+        onSelect={(item) => {
+          setValue((prev) => ({ ...prev, shoeAge: item }));
+          setOpen(null);
+        }}
+      />
 
       <Modal animationType="fade" transparent visible={confirmOpen}>
         <View style={styles.confirmOverlay}>
@@ -220,7 +228,92 @@ export default function StatsPage() {
           </View>
         </View>
       </Modal>
+
+      <MessageModal
+        message={messageText}
+        visible={messageOpen}
+        onClose={() => setMessageOpen(false)}
+      />
     </Screen>
+  );
+}
+
+function RunningStatusCard({
+  isRunning,
+  onChange,
+}: {
+  isRunning: boolean;
+  onChange: (value: boolean) => void;
+}) {
+  return (
+    <View style={styles.statusCard}>
+      <View style={styles.statusHeader}>
+        <View style={styles.cardHeaderCompact}>
+          <View style={styles.cardAccent} />
+          <Text style={styles.cardTitle}>Running Status</Text>
+        </View>
+
+        <Pressable
+          accessibilityRole="switch"
+          accessibilityState={{ checked: isRunning }}
+          onPress={() => onChange(!isRunning)}
+          style={[
+            styles.switchTrack,
+            isRunning ? styles.switchTrackActive : styles.switchTrackInactive,
+          ]}
+        >
+          <View
+            style={[
+              styles.switchThumb,
+              isRunning ? styles.switchThumbActive : null,
+            ]}
+          />
+        </Pressable>
+      </View>
+
+      <View style={styles.statusActions}>
+        <Pressable
+          onPress={() => onChange(true)}
+          style={[styles.statusButton, isRunning ? styles.statusButtonRunning : null]}
+        >
+          <Text
+            style={[
+              styles.statusButtonText,
+              isRunning ? styles.statusButtonTextActive : null,
+            ]}
+          >
+            Running
+          </Text>
+        </Pressable>
+        <Pressable
+          onPress={() => onChange(false)}
+          style={[
+            styles.statusButton,
+            !isRunning ? styles.statusButtonBreaking : null,
+          ]}
+        >
+          <Text
+            style={[
+              styles.statusButtonText,
+              !isRunning ? styles.statusButtonTextActive : null,
+            ]}
+          >
+            Breaking
+          </Text>
+        </Pressable>
+      </View>
+
+      {!isRunning ? (
+        <View style={styles.pauseNotice}>
+          <Text style={styles.pauseIcon}>⏸</Text>
+          <Text style={styles.pauseText}>
+            현재 휴식기입니다.{"\n"}
+            <Text style={styles.pauseStrong}>러닝화 수명 차감이 일시 정지</Text>
+            됩니다.
+          </Text>
+        </View>
+      ) : null}
+    </View>
   );
 }
 
@@ -341,15 +434,41 @@ function OptionModal({
   );
 }
 
+function MessageModal({
+  message,
+  onClose,
+  visible,
+}: {
+  message: string;
+  onClose: () => void;
+  visible: boolean;
+}) {
+  return (
+    <Modal animationType="fade" transparent visible={visible}>
+      <View style={styles.messageOverlay}>
+        <View style={styles.messageCard}>
+          <Text style={styles.messageText}>{message}</Text>
+          <Pressable onPress={onClose} style={styles.messageButton}>
+            <Text style={styles.messageButtonLabel}>확인</Text>
+          </Pressable>
+        </View>
+      </View>
+    </Modal>
+  );
+}
+
 const styles = StyleSheet.create({
   scrollContent: {
     gap: 20,
-    paddingBottom: 20,
+    paddingBottom: 36,
+    paddingTop: 20,
   },
   card: {
     backgroundColor: theme.colors.surface,
     borderRadius: 18,
     paddingVertical: 20,
+    width: 300,
+    alignSelf: "center",
   },
   cardHeader: {
     flexDirection: "row",
@@ -366,7 +485,7 @@ const styles = StyleSheet.create({
   },
   cardTitle: {
     color: "#FFFFFF",
-    fontSize: 20,
+    fontSize: 18,
     fontWeight: "600",
   },
   cardBody: {
@@ -412,34 +531,15 @@ const styles = StyleSheet.create({
   placeholder: {
     color: "#6B7280",
   },
-  ageWrap: {
-    gap: 10,
-  },
-  ageList: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 8,
-  },
-  agePill: {
-    minHeight: 34,
-    borderRadius: 16,
-    backgroundColor: "#1B242C",
-    paddingHorizontal: 14,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  agePillActive: {
-    backgroundColor: theme.colors.primary,
-  },
-  ageText: {
-    color: theme.colors.textMuted,
-    fontSize: 13,
-  },
-  ageTextActive: {
-    color: "#FFFFFF",
+  saveRow: {
+    width: 300,
+    alignSelf: "center",
+    alignItems: "flex-end",
+    marginTop: -8,
   },
   saveButton: {
-    height: 44,
+    width: 80,
+    height: 34,
     borderRadius: 22,
     backgroundColor: theme.colors.primary,
     alignItems: "center",
@@ -448,6 +548,104 @@ const styles = StyleSheet.create({
   saveButtonLabel: {
     color: "#FFFFFF",
     fontSize: 15,
+    fontWeight: "300",
+  },
+  statusCard: {
+    width: 300,
+    alignSelf: "center",
+    borderRadius: 18,
+    backgroundColor: theme.colors.surface,
+    paddingVertical: 20,
+  },
+  statusHeader: {
+    marginBottom: 16,
+    paddingHorizontal: 20,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  cardHeaderCompact: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+  },
+  switchTrack: {
+    width: 56,
+    height: 28,
+    borderRadius: 999,
+    padding: 4,
+    justifyContent: "center",
+  },
+  switchTrackActive: {
+    backgroundColor: theme.colors.primary,
+  },
+  switchTrackInactive: {
+    backgroundColor: "#6B7280",
+  },
+  switchThumb: {
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    backgroundColor: "#FFFFFF",
+    shadowColor: "#000000",
+    shadowOpacity: 0.25,
+    shadowRadius: 4,
+    elevation: 3,
+  },
+  switchThumbActive: {
+    transform: [{ translateX: 28 }],
+  },
+  statusActions: {
+    flexDirection: "row",
+    gap: 12,
+    paddingHorizontal: 20,
+  },
+  statusButton: {
+    flex: 1,
+    height: 32,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: theme.colors.border,
+  },
+  statusButtonRunning: {
+    backgroundColor: theme.colors.primary,
+  },
+  statusButtonBreaking: {
+    backgroundColor: "#6B7280",
+  },
+  statusButtonText: {
+    color: "#9CA3AF",
+    fontSize: 14,
+    fontWeight: "500",
+  },
+  statusButtonTextActive: {
+    color: "#FFFFFF",
+  },
+  pauseNotice: {
+    marginHorizontal: 20,
+    marginTop: 16,
+    borderWidth: 1,
+    borderColor: "rgba(75,85,99,0.5)",
+    borderRadius: 12,
+    backgroundColor: "rgba(0,0,0,0.2)",
+    padding: 12,
+    flexDirection: "row",
+    gap: 8,
+    alignItems: "flex-start",
+  },
+  pauseIcon: {
+    color: "rgba(251,191,36,0.9)",
+    fontSize: 14,
+  },
+  pauseText: {
+    flex: 1,
+    color: "#9CA3AF",
+    fontSize: 12,
+    lineHeight: 18,
+  },
+  pauseStrong: {
+    color: "#FEF3C7",
     fontWeight: "600",
   },
   sheetOverlay: {
@@ -554,6 +752,45 @@ const styles = StyleSheet.create({
   },
   confirmPrimaryLabel: {
     color: "#FFFFFF",
+    fontWeight: "600",
+  },
+  messageOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(0,0,0,0.55)",
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 30,
+  },
+  messageCard: {
+    width: "100%",
+    maxWidth: 320,
+    borderRadius: 18,
+    backgroundColor: "#242E35",
+    paddingHorizontal: 22,
+    paddingTop: 26,
+    paddingBottom: 18,
+    alignItems: "center",
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.05)",
+  },
+  messageText: {
+    color: "#E5E7EB",
+    fontSize: 15,
+    lineHeight: 23,
+    textAlign: "center",
+    marginBottom: 22,
+  },
+  messageButton: {
+    minWidth: 96,
+    height: 38,
+    borderRadius: 999,
+    backgroundColor: theme.colors.primary,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  messageButtonLabel: {
+    color: "#FFFFFF",
+    fontSize: 14,
     fontWeight: "600",
   },
 });
