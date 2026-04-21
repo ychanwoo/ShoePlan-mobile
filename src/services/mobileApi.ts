@@ -1,4 +1,3 @@
-import * as AuthSession from "expo-auth-session";
 import * as ExpoLinking from "expo-linking";
 import { env } from "@/lib/env";
 
@@ -40,10 +39,7 @@ function encodeMobileState(provider: Provider, appRedirect: string) {
 }
 
 export function getAuthRedirectUri() {
-  return AuthSession.makeRedirectUri({
-    scheme: env.appScheme,
-    path: "auth-callback",
-  });
+  return `${env.appScheme}://auth-callback`;
 }
 
 export function buildProviderAuthUrl(

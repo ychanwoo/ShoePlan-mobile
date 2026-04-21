@@ -31,6 +31,8 @@ export default function LoginPage() {
   }, [token]);
 
   const login = async (provider: Provider) => {
+    if (loading) return;
+
     try {
       setLoading(provider);
       await startOauthLogin(provider);
@@ -78,8 +80,20 @@ export default function LoginPage() {
         />
       </View>
 
-      {isSyncingDraft ? (
-        <Text style={styles.syncing}>설문 데이터를 계정과 동기화하는 중입니다...</Text>
+      {loading || isSyncingDraft ? (
+        <View style={styles.loadingOverlay}>
+          <View style={styles.loadingCard}>
+            <Image
+              source={require("../../assets/web/logo.png")}
+              style={styles.loadingLogo}
+            />
+            <ActivityIndicator color="#FFFFFF" size="large" />
+            <Text style={styles.loadingTitle}>로그인 중입니다</Text>
+            <Text style={styles.loadingBody}>
+              인증이 끝나면 ShoePlan 앱 홈으로 바로 이동합니다.
+            </Text>
+          </View>
+        </View>
       ) : null}
     </View>
   );
@@ -115,6 +129,7 @@ function ProviderButton({
         </View>
       ) : null}
       <Pressable
+        disabled={active}
         onPress={onPress}
         style={[
           styles.button,
@@ -227,5 +242,44 @@ const styles = StyleSheet.create({
     marginTop: -88,
     marginBottom: 40,
     fontSize: 12,
+  },
+  loadingOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "rgba(47, 57, 65, 0.92)",
+    paddingHorizontal: 24,
+    zIndex: 30,
+  },
+  loadingCard: {
+    width: "100%",
+    maxWidth: 320,
+    alignItems: "center",
+    borderWidth: 1,
+    borderColor: "#41505C",
+    borderRadius: 28,
+    backgroundColor: "#26313A",
+    paddingHorizontal: 28,
+    paddingTop: 20,
+    paddingBottom: 30,
+  },
+  loadingLogo: {
+    width: 112,
+    height: 112,
+    resizeMode: "contain",
+    marginBottom: 6,
+  },
+  loadingTitle: {
+    color: "#FFFFFF",
+    fontSize: 18,
+    fontWeight: "700",
+    marginTop: 18,
+  },
+  loadingBody: {
+    color: theme.colors.textMuted,
+    fontSize: 13,
+    lineHeight: 20,
+    marginTop: 8,
+    textAlign: "center",
   },
 });
