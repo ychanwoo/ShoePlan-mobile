@@ -19,14 +19,14 @@ export default function RecommendResultPage() {
 
   if (!result.bestMatch) {
     return (
-      <Screen title="Result">
+      <Screen title="Result" contentStyle={styles.content}>
         <Text style={styles.empty}>결과를 불러올 수 없습니다. 다시 시도해 주세요.</Text>
       </Screen>
     );
   }
 
   return (
-    <Screen title="Result">
+    <Screen title="Result" contentStyle={styles.content}>
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>🏆 Best Match</Text>
         <Text style={styles.bestName}>{result.bestMatch.name}</Text>
@@ -81,13 +81,18 @@ export default function RecommendResultPage() {
 }
 
 const styles = StyleSheet.create({
+  content: {
+    paddingTop: 46,
+    paddingBottom: 132,
+    gap: 24,
+  },
   empty: {
     color: "#FFFFFF",
     textAlign: "center",
-    marginTop: 40,
+    marginTop: 80,
   },
   section: {
-    gap: 10,
+    gap: 12,
   },
   sectionTitle: {
     color: "#CBD5E1",
@@ -144,6 +149,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "center",
     gap: 24,
+    marginTop: 6,
   },
   shareButton: {
     width: 116,
