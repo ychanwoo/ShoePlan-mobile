@@ -14,6 +14,12 @@ import { Screen } from "@/components/common/Screen";
 import { theme } from "@/constants/theme";
 import { useAppState } from "@/providers/AppProvider";
 
+const PROVIDER_ICONS: Record<string, number> = {
+  google: require("../../assets/web/google.png"),
+  kakao: require("../../assets/web/kakao.png"),
+  naver: require("../../assets/web/naver.png"),
+};
+
 export default function ProfilePage() {
   const { profile, signOutUser, user, saveRunnerProfile } = useAppState();
   const [nickname, setNickname] = useState("");
@@ -52,7 +58,11 @@ export default function ProfilePage() {
   };
 
   return (
-    <Screen showBackButton={false} title="Profile">
+    <Screen
+      showBackButton={false}
+      title="Profile"
+      contentStyle={styles.profileContent}
+    >
       <View style={styles.profileHeader}>
         {user?.profile_image ? (
           <Image source={{ uri: user.profile_image }} style={styles.avatarImage} />
@@ -63,9 +73,9 @@ export default function ProfilePage() {
           <Text style={styles.nickname}>{user?.nickname || nickname || defaultNickname}</Text>
           <Text style={styles.email}>{user?.email || "이메일 불러오기 일시적 오류"}</Text>
         </View>
-        <View style={styles.providerWrap}>
-          <Text style={styles.providerText}>{(user?.provider || "?").toUpperCase()}</Text>
-        </View>
+        {user?.provider && PROVIDER_ICONS[user.provider] ? (
+          <Image source={PROVIDER_ICONS[user.provider]} style={styles.providerIcon} />
+        ) : null}
       </View>
 
       <View style={styles.divider} />
@@ -102,7 +112,7 @@ export default function ProfilePage() {
 
       <View style={styles.divider} />
 
-      <View style={styles.aboutWrap}>
+      <View style={styles.sectionWrap}>
         <Text style={styles.sectionTitle}>About</Text>
         <View style={styles.aboutCard}>
           <Link href={"/policy" as never} asChild>
@@ -111,12 +121,14 @@ export default function ProfilePage() {
               <Text style={styles.linkText}>Privacy Policy</Text>
             </Pressable>
           </Link>
+          <View style={styles.linkDivider} />
           <Link href={"/service" as never} asChild>
             <Pressable style={styles.linkRow}>
               <Feather color={theme.colors.textMuted} name="file-text" size={18} />
               <Text style={styles.linkText}>Terms of Service</Text>
             </Pressable>
           </Link>
+          <View style={styles.linkDivider} />
           <Link href={"/contact" as never} asChild>
             <Pressable style={styles.linkRow}>
               <Feather color={theme.colors.textMuted} name="help-circle" size={18} />
@@ -126,10 +138,13 @@ export default function ProfilePage() {
         </View>
       </View>
 
-      <Pressable onPress={() => setLogoutOpen(true)} style={styles.logoutRow}>
-        <Feather color={theme.colors.textMuted} name="log-out" size={18} />
-        <Text style={styles.logoutText}>Log out</Text>
-      </Pressable>
+      <View style={styles.sectionWrap}>
+        <Text style={styles.sectionTitle}>Account</Text>
+        <Pressable onPress={() => setLogoutOpen(true)} style={styles.accountCard}>
+          <Feather color={theme.colors.textMuted} name="log-out" size={24} />
+          <Text style={styles.logoutText}>Log out</Text>
+        </Pressable>
+      </View>
 
       <Modal animationType="fade" transparent visible={logoutOpen}>
         <View style={styles.modalOverlay}>
@@ -157,11 +172,16 @@ export default function ProfilePage() {
 }
 
 const styles = StyleSheet.create({
+  profileContent: {
+    paddingHorizontal: 0,
+    paddingTop: 0,
+    gap: 0,
+  },
   profileHeader: {
     flexDirection: "row",
     alignItems: "center",
-    paddingHorizontal: 8,
-    gap: 18,
+    paddingTop: 20,
+    paddingHorizontal: 28,
   },
   avatarImage: {
     width: 64,
@@ -176,6 +196,8 @@ const styles = StyleSheet.create({
   },
   profileCopy: {
     flex: 1,
+    marginLeft: 28,
+    marginTop: 4,
     gap: 8,
   },
   nickname: {
@@ -186,18 +208,17 @@ const styles = StyleSheet.create({
     color: theme.colors.textMuted,
     fontSize: 13,
   },
-  providerWrap: {
-    minWidth: 36,
-    alignItems: "flex-end",
-  },
-  providerText: {
-    color: theme.colors.textMuted,
-    fontSize: 11,
+  providerIcon: {
+    width: 30,
+    height: 30,
+    resizeMode: "contain",
+    marginTop: 24,
+    marginRight: 0,
   },
   divider: {
     height: StyleSheet.hairlineWidth,
     backgroundColor: theme.colors.surface,
-    marginTop: 18,
+    marginTop: 20,
   },
   formWrap: {
     marginTop: 20,
@@ -248,37 +269,48 @@ const styles = StyleSheet.create({
     color: "#FFFFFF",
     fontSize: 12,
   },
-  aboutWrap: {
+  sectionWrap: {
     marginTop: 22,
   },
   sectionTitle: {
     color: theme.colors.textMuted,
     fontSize: 16,
     fontWeight: "600",
-    marginLeft: 6,
-    marginBottom: 10,
+    marginLeft: 24,
+    marginBottom: 8,
   },
   aboutCard: {
     backgroundColor: theme.colors.surface,
-    paddingHorizontal: 16,
-    paddingVertical: 16,
-    gap: 16,
+    minHeight: 150,
+    paddingHorizontal: 20,
+    paddingVertical: 0,
+    justifyContent: "space-between",
+    width: "100%",
   },
   linkRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 10,
+    gap: 8,
+    minHeight: 50,
+    width: "100%",
+  },
+  linkDivider: {
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: "rgba(203,213,225,0.12)",
+    marginLeft: 28,
   },
   linkText: {
     color: theme.colors.textMuted,
     fontSize: 16,
   },
-  logoutRow: {
-    marginTop: 22,
+  accountCard: {
+    minHeight: 50,
+    backgroundColor: theme.colors.surface,
+    paddingHorizontal: 20,
     flexDirection: "row",
     alignItems: "center",
-    gap: 10,
-    marginLeft: 6,
+    gap: 8,
+    width: "100%",
   },
   logoutText: {
     color: theme.colors.textMuted,

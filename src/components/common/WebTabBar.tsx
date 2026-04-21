@@ -31,7 +31,7 @@ export function WebTabBar({ state, descriptors, navigation }: BottomTabBarProps)
             {route.name === "shoe" ? (
               <MaterialCommunityIcons
                 color={color}
-                name="shoe-sneaker"
+                name="shoe-print"
                 size={21}
               />
             ) : null}

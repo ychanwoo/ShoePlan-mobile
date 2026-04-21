@@ -1,6 +1,7 @@
-import { Image, Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import { router } from "expo-router";
 import { Feather } from "@expo/vector-icons";
+import Svg, { Circle, Line, Path, Rect, Text as SvgText } from "react-native-svg";
 import { Screen } from "@/components/common/Screen";
 import { theme } from "@/constants/theme";
 
@@ -12,12 +13,7 @@ export default function ShoePage() {
         <Text style={styles.sectionTitle}>Current Running Trends</Text>
       </View>
 
-      <View style={styles.chartWrap}>
-        <Image
-          source={require("../../assets/web/rootImage.png")}
-          style={styles.chartImage}
-        />
-      </View>
+      <TrendChart />
 
       <View style={styles.insightCard}>
         <View style={styles.sectionRow}>
@@ -62,6 +58,58 @@ export default function ShoePage() {
   );
 }
 
+function TrendChart() {
+  return (
+    <View style={styles.chartWrap}>
+      <Svg height="219" viewBox="0 0 376 219" width="100%">
+        <Rect fill="#2F3941" height="219" width="376" />
+        {[0, 1, 2, 3].map((item) => (
+          <Line
+            key={item}
+            stroke="rgba(203,213,225,0.12)"
+            strokeWidth="1"
+            x1="28"
+            x2="350"
+            y1={42 + item * 38}
+            y2={42 + item * 38}
+          />
+        ))}
+        <Path
+          d="M34 165 C78 122 93 136 123 96 C152 57 178 82 204 71 C245 54 256 116 293 88 C323 65 334 72 352 48"
+          fill="none"
+          stroke="#1E7F4F"
+          strokeLinecap="round"
+          strokeWidth="5"
+        />
+        <Path
+          d="M34 178 C82 156 103 161 134 127 C169 92 190 120 222 106 C261 90 272 145 309 120 C329 108 342 113 352 101"
+          fill="none"
+          stroke="#7DD3FC"
+          strokeLinecap="round"
+          strokeWidth="3"
+        />
+        {[54, 124, 204, 294, 352].map((x, index) => (
+          <Circle
+            key={x}
+            cx={x}
+            cy={[146, 96, 71, 88, 48][index]}
+            fill="#2F3941"
+            r="5"
+            stroke="#1E7F4F"
+            strokeWidth="3"
+          />
+        ))}
+        <SvgText fill="rgba(203,213,225,0.5)" fontSize="10" x="30" y="202">
+          Daily
+        </SvgText>
+        <SvgText fill="rgba(203,213,225,0.5)" fontSize="10" x="293" y="202">
+          Racing
+        </SvgText>
+      </Svg>
+    </View>
+  );
+}
+
 function InsightRow({
   label,
   value,
@@ -90,16 +138,10 @@ const styles = StyleSheet.create({
     fontSize: 22,
   },
   chartWrap: {
-    height: 218,
+    height: 219,
     overflow: "hidden",
-    borderRadius: 12,
-    marginTop: 6,
-  },
-  chartImage: {
-    width: "100%",
-    height: "100%",
-    resizeMode: "cover",
-    opacity: 0.26,
+    marginHorizontal: -10,
+    marginTop: 0,
   },
   insightCard: {
     backgroundColor: theme.colors.surface,
