@@ -1,0 +1,170 @@
+import { useMemo } from "react";
+import {
+  Image,
+  Pressable,
+  Share,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
+import { router } from "expo-router";
+import { Screen } from "@/components/common/Screen";
+import { env } from "@/lib/env";
+import { useAppState } from "@/providers/AppProvider";
+import { getRecommendations } from "@/utils/recommendShoes";
+
+export default function RecommendResultPage() {
+  const { profile } = useAppState();
+  const result = useMemo(() => getRecommendations(profile), [profile]);
+
+  if (!result.bestMatch) {
+    return (
+      <Screen title="Result">
+        <Text style={styles.empty}>결과를 불러올 수 없습니다. 다시 시도해 주세요.</Text>
+      </Screen>
+    );
+  }
+
+  return (
+    <Screen title="Result">
+      <View style={styles.section}>
+        <Text style={styles.sectionTitle}>🏆 Best Match</Text>
+        <Text style={styles.bestName}>{result.bestMatch.name}</Text>
+        <View style={styles.bestImageWrap}>
+          <Image
+            source={{ uri: `${env.webBaseUrl}${result.bestMatch.image}` }}
+            style={styles.bestImage}
+          />
+        </View>
+      </View>
+
+      <View style={styles.section}>
+        <Text style={styles.sectionTitle}>🧠 Why this shoe?</Text>
+        <View style={styles.reasonCard}>
+          <Text style={styles.reasonText}>{result.reasonText}</Text>
+        </View>
+      </View>
+
+      <View style={styles.section}>
+        <Text style={styles.sectionTitle}>🥈 Alternative Picks</Text>
+        <View style={styles.altRow}>
+          {result.alternatives.map((item) => (
+            <View key={item.id} style={styles.altCard}>
+              <Image
+                source={{ uri: `${env.webBaseUrl}${item.image}` }}
+                style={styles.altImage}
+              />
+              <Text style={styles.altName}>{item.name}</Text>
+              <Text style={styles.altTag}>{item.tags[0]} 중심</Text>
+            </View>
+          ))}
+        </View>
+      </View>
+
+      <View style={styles.buttonRow}>
+        <Pressable
+          onPress={() =>
+            Share.share({
+              message: `ShoePlan 추천 결과: ${result.bestMatch?.name}`,
+            })
+          }
+          style={styles.shareButton}
+        >
+          <Text style={styles.shareLabel}>Share</Text>
+        </Pressable>
+        <Pressable onPress={() => router.replace("/(tabs)/home")} style={styles.homeButton}>
+          <Text style={styles.homeLabel}>Go to Home</Text>
+        </Pressable>
+      </View>
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  empty: {
+    color: "#FFFFFF",
+    textAlign: "center",
+    marginTop: 40,
+  },
+  section: {
+    gap: 10,
+  },
+  sectionTitle: {
+    color: "#CBD5E1",
+    fontWeight: "600",
+  },
+  bestName: {
+    color: "#CBD5E1",
+    textAlign: "center",
+    fontWeight: "300",
+  },
+  bestImageWrap: {
+    alignItems: "center",
+  },
+  bestImage: {
+    width: 150,
+    height: 150,
+    borderRadius: 8,
+  },
+  reasonCard: {
+    borderRadius: 18,
+    backgroundColor: "#242E35",
+    paddingHorizontal: 20,
+    paddingVertical: 24,
+  },
+  reasonText: {
+    color: "#CBD5E1",
+    lineHeight: 21,
+  },
+  altRow: {
+    flexDirection: "row",
+    justifyContent: "space-around",
+  },
+  altCard: {
+    width: 110,
+    alignItems: "center",
+  },
+  altImage: {
+    width: 96,
+    height: 96,
+    borderRadius: 8,
+  },
+  altName: {
+    color: "#CBD5E1",
+    marginTop: 12,
+    textAlign: "center",
+    fontSize: 13,
+  },
+  altTag: {
+    color: "#5e967a",
+    fontSize: 11,
+    marginTop: 4,
+  },
+  buttonRow: {
+    flexDirection: "row",
+    justifyContent: "center",
+    gap: 24,
+  },
+  shareButton: {
+    width: 116,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: "#6B7280",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  shareLabel: {
+    color: "#FFFFFF",
+  },
+  homeButton: {
+    width: 116,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: "#1E7F4F",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  homeLabel: {
+    color: "#FFFFFF",
+  },
+});

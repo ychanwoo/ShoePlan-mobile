@@ -1,0 +1,334 @@
+import { useEffect, useMemo, useState } from "react";
+import {
+  Image,
+  Modal,
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
+import { Feather } from "@expo/vector-icons";
+import { Link } from "expo-router";
+import { Screen } from "@/components/common/Screen";
+import { theme } from "@/constants/theme";
+import { useAppState } from "@/providers/AppProvider";
+
+export default function ProfilePage() {
+  const { profile, signOutUser, user, saveRunnerProfile } = useAppState();
+  const [nickname, setNickname] = useState("");
+  const [motto, setMotto] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [logoutOpen, setLogoutOpen] = useState(false);
+
+  useEffect(() => {
+    setNickname(profile?.runnerNickname ?? "");
+    setMotto(profile?.motto ?? "");
+  }, [profile?.motto, profile?.runnerNickname]);
+
+  const defaultNickname = useMemo(() => {
+    if (!user?.oauth_id) return "Runner...";
+    return `Runner${String(parseInt(user.oauth_id.slice(0, 6), 16) % 1000000).padStart(6, "0")}`;
+  }, [user?.oauth_id]);
+
+  const save = async () => {
+    try {
+      setSaving(true);
+      await saveRunnerProfile({
+        runnerNickname: nickname.trim() || null,
+        motto: motto.trim() || null,
+        height: profile?.height ?? null,
+        weight: profile?.weight ?? null,
+        runningDistance: profile?.runningDistance ?? null,
+        runningDistanceCustom: profile?.runningDistanceCustom ?? null,
+        runningType: profile?.runningType ?? null,
+        runningPlace: profile?.runningPlace ?? null,
+        shoePros: profile?.shoePros ?? [],
+        shoeCons: profile?.shoeCons ?? [],
+      });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Screen showBackButton={false} title="Profile">
+      <View style={styles.profileHeader}>
+        {user?.profile_image ? (
+          <Image source={{ uri: user.profile_image }} style={styles.avatarImage} />
+        ) : (
+          <View style={styles.avatarFallback} />
+        )}
+        <View style={styles.profileCopy}>
+          <Text style={styles.nickname}>{user?.nickname || nickname || defaultNickname}</Text>
+          <Text style={styles.email}>{user?.email || "이메일 불러오기 일시적 오류"}</Text>
+        </View>
+        <View style={styles.providerWrap}>
+          <Text style={styles.providerText}>{(user?.provider || "?").toUpperCase()}</Text>
+        </View>
+      </View>
+
+      <View style={styles.divider} />
+
+      <View style={styles.formWrap}>
+        <View style={styles.field}>
+          <Text style={styles.fieldLabel}>Your Runner Nickname</Text>
+          <TextInput
+            onChangeText={setNickname}
+            placeholder={defaultNickname}
+            placeholderTextColor="#6B7280"
+            style={styles.input}
+            value={nickname}
+          />
+        </View>
+        <View style={styles.field}>
+          <Text style={styles.fieldLabel}>Your Motto</Text>
+          <View style={styles.mottoRow}>
+            <TextInput
+              multiline
+              onChangeText={setMotto}
+              placeholder=""
+              placeholderTextColor="#6B7280"
+              style={styles.textArea}
+              textAlignVertical="center"
+              value={motto}
+            />
+            <Pressable onPress={save} style={styles.saveButton}>
+              <Text style={styles.saveButtonLabel}>{saving ? "..." : "Save"}</Text>
+            </Pressable>
+          </View>
+        </View>
+      </View>
+
+      <View style={styles.divider} />
+
+      <View style={styles.aboutWrap}>
+        <Text style={styles.sectionTitle}>About</Text>
+        <View style={styles.aboutCard}>
+          <Link href={"/policy" as never} asChild>
+            <Pressable style={styles.linkRow}>
+              <Feather color={theme.colors.textMuted} name="shield" size={18} />
+              <Text style={styles.linkText}>Privacy Policy</Text>
+            </Pressable>
+          </Link>
+          <Link href={"/service" as never} asChild>
+            <Pressable style={styles.linkRow}>
+              <Feather color={theme.colors.textMuted} name="file-text" size={18} />
+              <Text style={styles.linkText}>Terms of Service</Text>
+            </Pressable>
+          </Link>
+          <Link href={"/contact" as never} asChild>
+            <Pressable style={styles.linkRow}>
+              <Feather color={theme.colors.textMuted} name="help-circle" size={18} />
+              <Text style={styles.linkText}>Contact</Text>
+            </Pressable>
+          </Link>
+        </View>
+      </View>
+
+      <Pressable onPress={() => setLogoutOpen(true)} style={styles.logoutRow}>
+        <Feather color={theme.colors.textMuted} name="log-out" size={18} />
+        <Text style={styles.logoutText}>Log out</Text>
+      </Pressable>
+
+      <Modal animationType="fade" transparent visible={logoutOpen}>
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalCard}>
+            <Text style={styles.modalTitle}>로그아웃 하시겠습니까?</Text>
+            <View style={styles.modalActions}>
+              <Pressable onPress={() => setLogoutOpen(false)} style={styles.modalSecondary}>
+                <Text style={styles.modalSecondaryLabel}>아니오</Text>
+              </Pressable>
+              <Pressable
+                onPress={async () => {
+                  await signOutUser();
+                  setLogoutOpen(false);
+                }}
+                style={styles.modalPrimary}
+              >
+                <Text style={styles.modalPrimaryLabel}>예</Text>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  profileHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 8,
+    gap: 18,
+  },
+  avatarImage: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+  },
+  avatarFallback: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    backgroundColor: "#8FA68E",
+  },
+  profileCopy: {
+    flex: 1,
+    gap: 8,
+  },
+  nickname: {
+    color: "#FFFFFF",
+    fontSize: 16,
+  },
+  email: {
+    color: theme.colors.textMuted,
+    fontSize: 13,
+  },
+  providerWrap: {
+    minWidth: 36,
+    alignItems: "flex-end",
+  },
+  providerText: {
+    color: theme.colors.textMuted,
+    fontSize: 11,
+  },
+  divider: {
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: theme.colors.surface,
+    marginTop: 18,
+  },
+  formWrap: {
+    marginTop: 20,
+    marginLeft: 18,
+    gap: 20,
+  },
+  field: {
+    gap: 8,
+  },
+  fieldLabel: {
+    color: theme.colors.textMuted,
+    fontSize: 14,
+    fontWeight: "300",
+  },
+  input: {
+    width: 210,
+    height: 40,
+    borderRadius: 8,
+    backgroundColor: theme.colors.surface,
+    color: theme.colors.textMuted,
+    textAlign: "center",
+  },
+  mottoRow: {
+    flexDirection: "row",
+    alignItems: "flex-end",
+    justifyContent: "space-between",
+    marginRight: 20,
+  },
+  textArea: {
+    width: 210,
+    minHeight: 70,
+    borderRadius: 8,
+    backgroundColor: theme.colors.surface,
+    color: theme.colors.textMuted,
+    textAlign: "center",
+    paddingHorizontal: 12,
+    paddingVertical: 12,
+  },
+  saveButton: {
+    width: 56,
+    height: 28,
+    borderRadius: 16,
+    backgroundColor: theme.colors.primary,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  saveButtonLabel: {
+    color: "#FFFFFF",
+    fontSize: 12,
+  },
+  aboutWrap: {
+    marginTop: 22,
+  },
+  sectionTitle: {
+    color: theme.colors.textMuted,
+    fontSize: 16,
+    fontWeight: "600",
+    marginLeft: 6,
+    marginBottom: 10,
+  },
+  aboutCard: {
+    backgroundColor: theme.colors.surface,
+    paddingHorizontal: 16,
+    paddingVertical: 16,
+    gap: 16,
+  },
+  linkRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+  },
+  linkText: {
+    color: theme.colors.textMuted,
+    fontSize: 16,
+  },
+  logoutRow: {
+    marginTop: 22,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    marginLeft: 6,
+  },
+  logoutText: {
+    color: theme.colors.textMuted,
+    fontSize: 16,
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(0,0,0,0.55)",
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 24,
+  },
+  modalCard: {
+    width: "100%",
+    borderRadius: 22,
+    backgroundColor: "#1B242C",
+    padding: 24,
+  },
+  modalTitle: {
+    color: "#FFFFFF",
+    fontSize: 18,
+    textAlign: "center",
+    fontWeight: "600",
+  },
+  modalActions: {
+    flexDirection: "row",
+    gap: 12,
+    marginTop: 20,
+  },
+  modalSecondary: {
+    flex: 1,
+    minHeight: 42,
+    borderRadius: 12,
+    backgroundColor: theme.colors.surface,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  modalSecondaryLabel: {
+    color: theme.colors.textMuted,
+  },
+  modalPrimary: {
+    flex: 1,
+    minHeight: 42,
+    borderRadius: 12,
+    backgroundColor: theme.colors.primary,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  modalPrimaryLabel: {
+    color: "#FFFFFF",
+    fontWeight: "600",
+  },
+});

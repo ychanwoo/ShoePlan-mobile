@@ -1,0 +1,5 @@
+import { Redirect } from "expo-router";
+
+export default function LegacyOnboardingRedirect() {
+  return <Redirect href={"/steps" as never} />;
+}

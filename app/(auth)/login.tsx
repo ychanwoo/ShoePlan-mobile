@@ -1,0 +1,231 @@
+import { useEffect, useState } from "react";
+import {
+  ActivityIndicator,
+  Image,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { router } from "expo-router";
+import { theme } from "@/constants/theme";
+import { useAppState } from "@/providers/AppProvider";
+
+type Provider = "google" | "naver" | "kakao";
+
+export default function LoginPage() {
+  const insets = useSafeAreaInsets();
+  const {
+    token,
+    startOauthLogin,
+    lastLoggedInProvider,
+    isSyncingDraft,
+  } = useAppState();
+  const [loading, setLoading] = useState<Provider | null>(null);
+
+  useEffect(() => {
+    if (token) {
+      router.replace("/(tabs)/home");
+    }
+  }, [token]);
+
+  const login = async (provider: Provider) => {
+    try {
+      setLoading(provider);
+      await startOauthLogin(provider);
+    } finally {
+      setLoading(null);
+    }
+  };
+
+  return (
+    <View style={[styles.container, { paddingTop: Math.max(insets.top, 24) }]}>
+      <View style={styles.logoWrap}>
+        <Image source={require("../../assets/web/logo.png")} style={styles.logo} />
+      </View>
+
+      <Text style={styles.subtitle}>1분만에 로그인 하기</Text>
+
+      <View style={styles.buttons}>
+        <ProviderButton
+          active={loading === "kakao"}
+          backgroundColor="#FEE500"
+          icon={require("../../assets/web/kakao.png")}
+          isRecent={lastLoggedInProvider === "kakao"}
+          label="Login with Kakao"
+          onPress={() => login("kakao")}
+          textColor="#111827"
+        />
+        <ProviderButton
+          active={loading === "google"}
+          backgroundColor="#FFFFFF"
+          borderColor="#D1D5DB"
+          icon={require("../../assets/web/google.png")}
+          isRecent={lastLoggedInProvider === "google"}
+          label="Sign in with Google"
+          onPress={() => login("google")}
+          textColor="#111827"
+        />
+        <ProviderButton
+          active={loading === "naver"}
+          backgroundColor="#05AC4F"
+          icon={require("../../assets/web/naver.png")}
+          isRecent={lastLoggedInProvider === "naver"}
+          label="Login with Naver"
+          onPress={() => login("naver")}
+          textColor="#FFFFFF"
+        />
+      </View>
+
+      {isSyncingDraft ? (
+        <Text style={styles.syncing}>설문 데이터를 계정과 동기화하는 중입니다...</Text>
+      ) : null}
+    </View>
+  );
+}
+
+function ProviderButton({
+  active,
+  backgroundColor,
+  borderColor,
+  icon,
+  isRecent,
+  label,
+  onPress,
+  textColor,
+}: {
+  active: boolean;
+  backgroundColor: string;
+  borderColor?: string;
+  icon: number;
+  isRecent: boolean;
+  label: string;
+  onPress: () => void;
+  textColor: string;
+}) {
+  return (
+    <View style={styles.buttonWrap}>
+      {isRecent ? (
+        <View style={styles.recentBubbleWrap}>
+          <View style={styles.recentBubble}>
+            <Text style={styles.recentBubbleText}>최근 로그인</Text>
+          </View>
+          <View style={styles.recentBubbleTail} />
+        </View>
+      ) : null}
+      <Pressable
+        onPress={onPress}
+        style={[
+          styles.button,
+          {
+            backgroundColor,
+            borderColor: borderColor ?? backgroundColor,
+            borderWidth: borderColor ? 1 : 0,
+          },
+        ]}
+      >
+        <Image source={icon} style={styles.icon} />
+        <Text style={[styles.buttonLabel, { color: textColor }]}>{label}</Text>
+        {active ? (
+          <ActivityIndicator color={textColor} />
+        ) : (
+          <View style={styles.loaderGhost} />
+        )}
+      </Pressable>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: theme.colors.background,
+    paddingHorizontal: 20,
+  },
+  logoWrap: {
+    alignItems: "center",
+    marginTop: 134,
+  },
+  logo: {
+    width: 340,
+    height: 340,
+    resizeMode: "contain",
+  },
+  subtitle: {
+    color: theme.colors.textMuted,
+    fontSize: 14,
+    textAlign: "center",
+    marginTop: -10,
+  },
+  buttons: {
+    width: "100%",
+    alignItems: "center",
+    marginTop: "auto",
+    marginBottom: 120,
+    gap: 24,
+  },
+  buttonWrap: {
+    width: 300,
+  },
+  recentBubbleWrap: {
+    position: "absolute",
+    right: 0,
+    top: -28,
+    alignItems: "flex-end",
+    zIndex: 10,
+  },
+  recentBubble: {
+    backgroundColor: "#1B242C",
+    borderColor: "#242E35",
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+  },
+  recentBubbleText: {
+    color: "#FFFFFF",
+    fontSize: 12,
+    fontWeight: "600",
+  },
+  recentBubbleTail: {
+    width: 10,
+    height: 10,
+    backgroundColor: "#1B242C",
+    borderRightWidth: 1,
+    borderBottomWidth: 1,
+    borderColor: "#242E35",
+    marginTop: -5,
+    marginRight: 22,
+    transform: [{ rotate: "45deg" }],
+  },
+  button: {
+    height: 45,
+    borderRadius: 12,
+    paddingHorizontal: 20,
+    flexDirection: "row",
+    alignItems: "center",
+  },
+  icon: {
+    width: 22,
+    height: 22,
+    resizeMode: "contain",
+    marginLeft: 10,
+  },
+  buttonLabel: {
+    flex: 1,
+    fontSize: 15,
+    fontWeight: "300",
+    marginLeft: 54,
+  },
+  loaderGhost: {
+    width: 20,
+  },
+  syncing: {
+    color: theme.colors.textMuted,
+    textAlign: "center",
+    marginTop: -88,
+    marginBottom: 40,
+    fontSize: 12,
+  },
+});
