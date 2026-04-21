@@ -1,4 +1,5 @@
 import { StyleSheet, Text, View } from "react-native";
+import Svg, { Circle } from "react-native-svg";
 import { theme } from "@/constants/theme";
 
 interface HomeUsageRingProps {
@@ -6,47 +7,55 @@ interface HomeUsageRingProps {
 }
 
 export function HomeUsageRing({ percentage }: HomeUsageRingProps) {
+  const size = 200;
+  const strokeWidth = 24;
+  const radius = (size - strokeWidth) / 2;
+  const circumference = 2 * Math.PI * radius;
+  const clamped = Math.max(0, Math.min(100, percentage));
+  const dashOffset = circumference - (clamped / 100) * circumference;
+
   return (
-    <View style={styles.outer}>
-      <View style={styles.middle}>
-        <View style={styles.inner}>
-          <Text style={styles.value}>{percentage}%</Text>
-        </View>
-      </View>
+    <View style={[styles.outer, { height: size, width: size }]}>
+      <Svg height={size} width={size} style={styles.svg}>
+        <Circle
+          cx={size / 2}
+          cy={size / 2}
+          fill="transparent"
+          r={radius}
+          stroke="#2A2F35"
+          strokeLinecap="round"
+          strokeWidth={strokeWidth}
+        />
+        <Circle
+          cx={size / 2}
+          cy={size / 2}
+          fill="transparent"
+          r={radius}
+          stroke={theme.colors.primary}
+          strokeDasharray={`${circumference} ${circumference}`}
+          strokeDashoffset={dashOffset}
+          strokeLinecap="round"
+          strokeWidth={strokeWidth}
+          transform={`rotate(-90 ${size / 2} ${size / 2})`}
+        />
+      </Svg>
+      <Text style={styles.value}>{clamped}%</Text>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   outer: {
-    width: 184,
-    height: 184,
     borderRadius: 999,
-    borderWidth: 18,
-    borderColor: "rgba(255,255,255,0.08)",
     alignItems: "center",
     justifyContent: "center",
   },
-  middle: {
-    width: 138,
-    height: 138,
-    borderRadius: 999,
-    borderWidth: 12,
-    borderColor: "rgba(30,127,79,0.35)",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  inner: {
-    width: 96,
-    height: 96,
-    borderRadius: 999,
-    backgroundColor: theme.colors.surface,
-    alignItems: "center",
-    justifyContent: "center",
+  svg: {
+    position: "absolute",
   },
   value: {
-    color: theme.colors.text,
-    fontSize: 28,
-    fontWeight: "800",
+    color: theme.colors.textMuted,
+    fontSize: 32,
+    fontWeight: "700",
   },
 });

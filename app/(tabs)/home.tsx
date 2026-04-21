@@ -1,5 +1,6 @@
-import { Alert, StyleSheet, Text, View } from "react-native";
+import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
 import { Feather } from "@expo/vector-icons";
+import { useState } from "react";
 import { Screen } from "@/components/common/Screen";
 import { HomeUsageRing } from "@/components/common/HomeUsageRing";
 import { theme } from "@/constants/theme";
@@ -8,20 +9,27 @@ import { calculateShoeLife } from "@/utils/calculateShoeLife";
 
 export default function HomePage() {
   const { profile, currentShoe } = useAppState();
+  const [infoOpen, setInfoOpen] = useState(false);
   const shoeLife = calculateShoeLife(profile, currentShoe);
+  const infoButton = (
+    <Pressable hitSlop={10} onPress={() => setInfoOpen(true)}>
+      <Feather color={theme.colors.textMuted} name="info" size={20} />
+    </Pressable>
+  );
 
   if (!shoeLife) {
     return (
       <Screen
         showBackButton={false}
         title="Home"
-        rightSlot={<Feather color={theme.colors.textMuted} name="info" size={20} />}
+        rightSlot={infoButton}
       >
         <View style={styles.emptyWrap}>
           <Text style={styles.emptyText}>
             러닝화와 러닝 데이터를 먼저 입력하면 Home 화면이 웹과 같은 계산 결과로 채워집니다.
           </Text>
         </View>
+        <InfoModal visible={infoOpen} onClose={() => setInfoOpen(false)} />
       </Screen>
     );
   }
@@ -41,19 +49,8 @@ export default function HomePage() {
     <Screen
       showBackButton={false}
       title="Home"
-      rightSlot={
-        <Feather
-          color={theme.colors.textMuted}
-          name="info"
-          onPress={() =>
-            Alert.alert(
-              "ShoePlan",
-              "Home 화면은 저장된 러닝화 정보와 프로필을 바탕으로 교체 권장 시점과 남은 주행 거리를 계산합니다.",
-            )
-          }
-          size={20}
-        />
-      }
+      rightSlot={infoButton}
+      contentStyle={styles.content}
     >
       <View style={styles.ringWrap}>
         <HomeUsageRing percentage={shoeLife.usagePercent} />
@@ -79,6 +76,8 @@ export default function HomePage() {
       </View>
 
       <View style={[styles.metricCard, styles.metricAccent]}>
+        <View style={styles.accentWash} />
+        <View style={styles.accentBloom} />
         <View style={styles.metricLabelWrap}>
           <View style={[styles.dot, { backgroundColor: theme.colors.primary }]} />
           <Text style={styles.metricAccentLabel}>남은 주행 거리</Text>
@@ -88,7 +87,43 @@ export default function HomePage() {
           <Text style={styles.metricAccentUnit}>km</Text>
         </View>
       </View>
+
+      <InfoModal visible={infoOpen} onClose={() => setInfoOpen(false)} />
     </Screen>
+  );
+}
+
+function InfoModal({
+  visible,
+  onClose,
+}: {
+  visible: boolean;
+  onClose: () => void;
+}) {
+  return (
+    <Modal animationType="fade" transparent visible={visible}>
+      <Pressable onPress={onClose} style={styles.infoOverlay}>
+        <Pressable onPress={(event) => event.stopPropagation()} style={styles.infoCard}>
+          <InfoLine percent="80% 이상" label="아직 여유 있어요" />
+          <InfoLine percent="50~80%" label="아직 사용하기 좋아요" />
+          <InfoLine percent="30~50%" label="교체 시기 슬슬" />
+          <InfoLine percent="30% 이하" label="새 신발 고민해볼 때" />
+          <View style={styles.infoDivider} />
+          <Text style={styles.infoFoot}>
+            * 러닝화는 겉보다 <Text style={styles.infoStrong}>쿠션 수명</Text>이 더
+            중요해요
+          </Text>
+        </Pressable>
+      </Pressable>
+    </Modal>
+  );
+}
+
+function InfoLine({ percent, label }: { percent: string; label: string }) {
+  return (
+    <Text style={styles.infoLine}>
+      • <Text style={styles.infoStrong}>{percent}</Text>: {label}
+    </Text>
   );
 }
 
@@ -103,13 +138,16 @@ const styles = StyleSheet.create({
     textAlign: "center",
     lineHeight: 24,
   },
+  content: {
+    paddingTop: 0,
+  },
   ringWrap: {
     alignItems: "center",
-    marginTop: 22,
+    marginTop: 100,
   },
   messageWrap: {
     alignItems: "center",
-    marginTop: 34,
+    marginTop: 52,
   },
   messageSub: {
     color: theme.colors.textMuted,
@@ -117,7 +155,7 @@ const styles = StyleSheet.create({
   },
   messageMain: {
     color: "#FFFFFF",
-    fontSize: 30,
+    fontSize: 24,
     marginTop: 4,
     textAlign: "center",
   },
@@ -133,9 +171,29 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
+    overflow: "hidden",
   },
   metricAccent: {
     position: "relative",
+  },
+  accentWash: {
+    position: "absolute",
+    right: 0,
+    top: 0,
+    bottom: 0,
+    width: 126,
+    backgroundColor: "rgba(30,127,79,0.055)",
+    borderTopRightRadius: 18,
+    borderBottomRightRadius: 18,
+  },
+  accentBloom: {
+    position: "absolute",
+    right: -58,
+    top: -34,
+    width: 156,
+    height: 148,
+    borderRadius: 999,
+    backgroundColor: "rgba(30,127,79,0.075)",
   },
   metricLabelWrap: {
     flexDirection: "row",
@@ -183,5 +241,45 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: "700",
     marginBottom: 4,
+  },
+  infoOverlay: {
+    flex: 1,
+    alignItems: "flex-end",
+    backgroundColor: "rgba(0,0,0,0.15)",
+    paddingHorizontal: 20,
+    paddingTop: 86,
+  },
+  infoCard: {
+    width: 256,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: "#242E35",
+    backgroundColor: "#3B4853",
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    shadowColor: "#000000",
+    shadowOpacity: 0.35,
+    shadowRadius: 16,
+    elevation: 12,
+  },
+  infoLine: {
+    color: "#E5E7EB",
+    fontSize: 14,
+    lineHeight: 21,
+  },
+  infoStrong: {
+    fontWeight: "700",
+    color: "#F3F4F6",
+  },
+  infoDivider: {
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: "#4B5563",
+    marginTop: 12,
+    marginBottom: 8,
+  },
+  infoFoot: {
+    color: "#9CA3AF",
+    fontSize: 12,
+    lineHeight: 18,
   },
 });
