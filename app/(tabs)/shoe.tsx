@@ -1,11 +1,54 @@
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { useEffect, useState } from "react";
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
 import { router } from "expo-router";
 import { Feather } from "@expo/vector-icons";
-import Svg, { Circle, Line, Path, Rect, Text as SvgText } from "react-native-svg";
 import { Screen } from "@/components/common/Screen";
 import { theme } from "@/constants/theme";
+import { useAppState } from "@/providers/AppProvider";
+import { mobileFetch } from "@/services/mobileApi";
+
+interface TrendItem {
+  averageShoeAgeMonths: number;
+  count: number;
+  isCurrent: boolean;
+  label: string;
+}
+
+interface TrendsResponse {
+  currentDistance: string | null;
+  insight: string;
+  sampleSize: number;
+  trend: TrendItem[];
+}
 
 export default function ShoePage() {
+  const { token } = useAppState();
+  const [trends, setTrends] = useState<TrendsResponse | null>(null);
+  const [loadingTrends, setLoadingTrends] = useState(false);
+
+  useEffect(() => {
+    let mounted = true;
+
+    const loadTrends = async () => {
+      if (!token) return;
+      setLoadingTrends(true);
+
+      try {
+        const data = await mobileFetch<TrendsResponse>("/api/mobile/trends", token);
+        if (mounted) setTrends(data);
+      } catch (error) {
+        console.error("Trend load error:", error);
+      } finally {
+        if (mounted) setLoadingTrends(false);
+      }
+    };
+
+    loadTrends();
+    return () => {
+      mounted = false;
+    };
+  }, [token]);
+
   return (
     <Screen showBackButton={false} title="Shoe">
       <View style={styles.sectionRow}>
@@ -13,7 +56,7 @@ export default function ShoePage() {
         <Text style={styles.sectionTitle}>Current Running Trends</Text>
       </View>
 
-      <TrendChart />
+      <TrendChart loading={loadingTrends} trends={trends} />
 
       <View style={styles.insightCard}>
         <View style={styles.sectionRow}>
@@ -21,9 +64,20 @@ export default function ShoePage() {
           <Text style={styles.sectionTitle}>Trend Insight</Text>
         </View>
         <View style={styles.insightList}>
-          <InsightRow label="20대 러너" value="데일리화 · 레이싱화" valueColor="#4ADE80" />
-          <InsightRow label="30대 러너" value="쿠셔닝 · 데일리화" valueColor="#FDE047" />
-          <InsightRow label="40대 이상" value="균형형 · 안정성" valueColor="#7DD3FC" />
+          <Text style={styles.insightCopy}>
+            {trends?.insight ??
+              "ShoePlan 러너들의 월 주행거리와 러닝화 사용기간 데이터를 불러오고 있어요."}
+          </Text>
+          <InsightRow
+            label="분석 기준"
+            value={`${trends?.sampleSize ?? 0}명 러너`}
+            valueColor="#4ADE80"
+          />
+          <InsightRow
+            label="내 그룹"
+            value={trends?.currentDistance ?? "데이터 입력 필요"}
+            valueColor="#7DD3FC"
+          />
         </View>
       </View>
 
@@ -58,54 +112,61 @@ export default function ShoePage() {
   );
 }
 
-function TrendChart() {
+function TrendChart({
+  loading,
+  trends,
+}: {
+  loading: boolean;
+  trends: TrendsResponse | null;
+}) {
+  const items = trends?.trend ?? [];
+  const maxAge = Math.max(1, ...items.map((item) => item.averageShoeAgeMonths));
+
   return (
     <View style={styles.chartWrap}>
-      <Svg height="219" viewBox="0 0 376 219" width="100%">
-        <Rect fill="#2F3941" height="219" width="376" />
-        {[0, 1, 2, 3].map((item) => (
-          <Line
-            key={item}
-            stroke="rgba(203,213,225,0.12)"
-            strokeWidth="1"
-            x1="28"
-            x2="350"
-            y1={42 + item * 38}
-            y2={42 + item * 38}
-          />
-        ))}
-        <Path
-          d="M34 165 C78 122 93 136 123 96 C152 57 178 82 204 71 C245 54 256 116 293 88 C323 65 334 72 352 48"
-          fill="none"
-          stroke="#1E7F4F"
-          strokeLinecap="round"
-          strokeWidth="5"
-        />
-        <Path
-          d="M34 178 C82 156 103 161 134 127 C169 92 190 120 222 106 C261 90 272 145 309 120 C329 108 342 113 352 101"
-          fill="none"
-          stroke="#7DD3FC"
-          strokeLinecap="round"
-          strokeWidth="3"
-        />
-        {[54, 124, 204, 294, 352].map((x, index) => (
-          <Circle
-            key={x}
-            cx={x}
-            cy={[146, 96, 71, 88, 48][index]}
-            fill="#2F3941"
-            r="5"
-            stroke="#1E7F4F"
-            strokeWidth="3"
-          />
-        ))}
-        <SvgText fill="rgba(203,213,225,0.5)" fontSize="10" x="30" y="202">
-          Daily
-        </SvgText>
-        <SvgText fill="rgba(203,213,225,0.5)" fontSize="10" x="293" y="202">
-          Racing
-        </SvgText>
-      </Svg>
+      <Text style={styles.chartTitle}>월 주행거리별 평균 러닝화 사용기간</Text>
+      <Text style={styles.chartSubtitle}>
+        Supabase user_profile 기준 · 내 그룹은 초록색으로 표시
+      </Text>
+
+      {loading ? (
+        <View style={styles.chartLoading}>
+          <ActivityIndicator color={theme.colors.primary} />
+        </View>
+      ) : items.length > 0 ? (
+        <View style={styles.barList}>
+          {items.map((item) => {
+            const width =
+              `${Math.max(8, (item.averageShoeAgeMonths / maxAge) * 100)}%` as `${number}%`;
+
+            return (
+              <View key={item.label} style={styles.barRow}>
+                <View style={styles.barHeader}>
+                  <Text style={styles.barLabel}>{item.label}</Text>
+                  <Text style={styles.barValue}>
+                    {item.averageShoeAgeMonths.toFixed(1)}개월 · {item.count}명
+                  </Text>
+                </View>
+                <View style={styles.barTrack}>
+                  <View
+                    style={[
+                      styles.barFill,
+                      item.isCurrent ? styles.barFillCurrent : null,
+                      { width },
+                    ]}
+                  />
+                </View>
+              </View>
+            );
+          })}
+        </View>
+      ) : (
+        <View style={styles.chartEmpty}>
+          <Text style={styles.chartEmptyText}>
+            아직 그래프로 볼 수 있는 러닝화 데이터가 부족합니다.
+          </Text>
+        </View>
+      )}
     </View>
   );
 }
@@ -138,10 +199,73 @@ const styles = StyleSheet.create({
     fontSize: 22,
   },
   chartWrap: {
-    height: 219,
+    minHeight: 228,
     overflow: "hidden",
-    marginHorizontal: -10,
+    borderRadius: 18,
+    backgroundColor: "#2F3941",
+    paddingHorizontal: 16,
+    paddingVertical: 16,
     marginTop: 0,
+  },
+  chartTitle: {
+    color: "#FFFFFF",
+    fontSize: 15,
+    fontWeight: "700",
+  },
+  chartSubtitle: {
+    color: theme.colors.textSubtle,
+    fontSize: 11,
+    marginTop: 4,
+  },
+  chartLoading: {
+    minHeight: 140,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  chartEmpty: {
+    minHeight: 140,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  chartEmptyText: {
+    color: theme.colors.textMuted,
+    fontSize: 13,
+    textAlign: "center",
+  },
+  barList: {
+    gap: 14,
+    marginTop: 18,
+  },
+  barRow: {
+    gap: 7,
+  },
+  barHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    gap: 12,
+  },
+  barLabel: {
+    color: "#E5E7EB",
+    fontSize: 12,
+    fontWeight: "600",
+  },
+  barValue: {
+    color: theme.colors.textSubtle,
+    fontSize: 11,
+  },
+  barTrack: {
+    height: 10,
+    borderRadius: 999,
+    backgroundColor: "rgba(15,23,42,0.45)",
+    overflow: "hidden",
+  },
+  barFill: {
+    height: "100%",
+    borderRadius: 999,
+    backgroundColor: "rgba(125,211,252,0.72)",
+  },
+  barFillCurrent: {
+    backgroundColor: theme.colors.primary,
   },
   insightCard: {
     backgroundColor: theme.colors.surface,
@@ -163,6 +287,11 @@ const styles = StyleSheet.create({
   },
   insightValue: {
     fontWeight: "700",
+  },
+  insightCopy: {
+    color: "rgba(255,255,255,0.76)",
+    fontSize: 13,
+    lineHeight: 20,
   },
   headline: {
     color: "rgba(255,255,255,0.9)",

@@ -65,10 +65,11 @@ export function Screen({
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: theme.colors.background,
+    backgroundColor: theme.colors.header,
   },
   container: {
     flex: 1,
+    backgroundColor: theme.colors.background,
   },
   leadBlock: {
     paddingHorizontal: 20,

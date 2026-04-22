@@ -1,6 +1,13 @@
 import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
 import { Feather } from "@expo/vector-icons";
 import { useState } from "react";
+import Svg, {
+  Defs,
+  LinearGradient,
+  RadialGradient,
+  Rect,
+  Stop,
+} from "react-native-svg";
 import { Screen } from "@/components/common/Screen";
 import { HomeUsageRing } from "@/components/common/HomeUsageRing";
 import { theme } from "@/constants/theme";
@@ -76,8 +83,22 @@ export default function HomePage() {
       </View>
 
       <View style={[styles.metricCard, styles.metricAccent]}>
-        <View style={styles.accentWash} />
-        <View style={styles.accentBloom} />
+        <Svg height="100%" pointerEvents="none" style={styles.accentSvg} width={150}>
+          <Defs>
+            <LinearGradient id="remainingWash" x1="0" x2="1" y1="0" y2="0">
+              <Stop offset="0" stopColor={theme.colors.primary} stopOpacity="0" />
+              <Stop offset="0.62" stopColor={theme.colors.primary} stopOpacity="0.055" />
+              <Stop offset="1" stopColor={theme.colors.primary} stopOpacity="0.13" />
+            </LinearGradient>
+            <RadialGradient cx="1" cy="0.5" id="remainingBloom" r="0.78">
+              <Stop offset="0" stopColor={theme.colors.primary} stopOpacity="0.12" />
+              <Stop offset="0.58" stopColor={theme.colors.primary} stopOpacity="0.05" />
+              <Stop offset="1" stopColor={theme.colors.primary} stopOpacity="0" />
+            </RadialGradient>
+          </Defs>
+          <Rect fill="url(#remainingWash)" height="100%" width="150" x="0" y="0" />
+          <Rect fill="url(#remainingBloom)" height="100%" width="150" x="0" y="0" />
+        </Svg>
         <View style={styles.metricLabelWrap}>
           <View style={[styles.dot, { backgroundColor: theme.colors.primary }]} />
           <Text style={styles.metricAccentLabel}>남은 주행 거리</Text>
@@ -176,24 +197,11 @@ const styles = StyleSheet.create({
   metricAccent: {
     position: "relative",
   },
-  accentWash: {
+  accentSvg: {
     position: "absolute",
     right: 0,
     top: 0,
     bottom: 0,
-    width: 126,
-    backgroundColor: "rgba(30,127,79,0.055)",
-    borderTopRightRadius: 18,
-    borderBottomRightRadius: 18,
-  },
-  accentBloom: {
-    position: "absolute",
-    right: -58,
-    top: -34,
-    width: 156,
-    height: 148,
-    borderRadius: 999,
-    backgroundColor: "rgba(30,127,79,0.075)",
   },
   metricLabelWrap: {
     flexDirection: "row",

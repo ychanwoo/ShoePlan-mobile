@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   Image,
   Pressable,
@@ -8,6 +8,7 @@ import {
   View,
 } from "react-native";
 import { router } from "expo-router";
+import { AppSplash } from "@/components/common/AppSplash";
 import { Screen } from "@/components/common/Screen";
 import { env } from "@/lib/env";
 import { useAppState } from "@/providers/AppProvider";
@@ -15,7 +16,17 @@ import { getRecommendations } from "@/utils/recommendShoes";
 
 export default function RecommendResultPage() {
   const { profile } = useAppState();
+  const [isPreparing, setIsPreparing] = useState(true);
   const result = useMemo(() => getRecommendations(profile), [profile]);
+
+  useEffect(() => {
+    const timer = setTimeout(() => setIsPreparing(false), 3000);
+    return () => clearTimeout(timer);
+  }, []);
+
+  if (isPreparing) {
+    return <AppSplash />;
+  }
 
   if (!result.bestMatch) {
     return (
@@ -148,7 +159,7 @@ const styles = StyleSheet.create({
   buttonRow: {
     flexDirection: "row",
     justifyContent: "center",
-    gap: 24,
+    gap: 42,
     marginTop: 6,
   },
   shareButton: {
