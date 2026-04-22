@@ -26,11 +26,16 @@ export default function ProfilePage() {
   const [motto, setMotto] = useState("");
   const [saving, setSaving] = useState(false);
   const [logoutOpen, setLogoutOpen] = useState(false);
+  const [avatarFailed, setAvatarFailed] = useState(false);
 
   useEffect(() => {
     setNickname(profile?.runnerNickname ?? "");
     setMotto(profile?.motto ?? "");
   }, [profile?.motto, profile?.runnerNickname]);
+
+  useEffect(() => {
+    setAvatarFailed(false);
+  }, [user?.profile_image]);
 
   const defaultNickname = useMemo(() => {
     if (!user?.oauth_id) return "Runner...";
@@ -64,10 +69,29 @@ export default function ProfilePage() {
       contentStyle={styles.profileContent}
     >
       <View style={styles.profileHeader}>
-        {user?.profile_image ? (
-          <Image source={{ uri: user.profile_image }} style={styles.avatarImage} />
+        {user?.profile_image && !avatarFailed ? (
+          <Image
+            onError={() => setAvatarFailed(true)}
+            source={{ uri: user.profile_image }}
+            style={styles.avatarImage}
+          />
         ) : (
-          <View style={styles.avatarFallback} />
+          <View
+            style={[
+              styles.avatarFallback,
+              user?.provider === "kakao" ? styles.kakaoAvatarFallback : null,
+            ]}
+          >
+            {user?.provider && PROVIDER_ICONS[user.provider] ? (
+              <Image
+                source={PROVIDER_ICONS[user.provider]}
+                style={[
+                  styles.avatarProviderIcon,
+                  user.provider === "kakao" ? styles.kakaoAvatarProviderIcon : null,
+                ]}
+              />
+            ) : null}
+          </View>
         )}
         <View style={styles.profileCopy}>
           <Text style={styles.nickname}>{user?.nickname || nickname || defaultNickname}</Text>
@@ -192,6 +216,20 @@ const styles = StyleSheet.create({
     height: 64,
     borderRadius: 32,
     backgroundColor: "#8FA68E",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  avatarProviderIcon: {
+    width: 30,
+    height: 30,
+    resizeMode: "contain",
+  },
+  kakaoAvatarFallback: {
+    backgroundColor: "#FEE500",
+  },
+  kakaoAvatarProviderIcon: {
+    width: 34,
+    height: 34,
   },
   profileCopy: {
     flex: 1,
