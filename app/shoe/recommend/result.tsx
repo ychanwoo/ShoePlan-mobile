@@ -84,7 +84,10 @@ export default function RecommendResultPage() {
         >
           <Text style={styles.shareLabel}>Share</Text>
         </Pressable>
-        <Pressable onPress={() => router.replace("/(tabs)/home")} style={styles.homeButton}>
+        <Pressable
+          onPress={() => router.replace("/(tabs)/home")}
+          style={[styles.homeButton, styles.homeButtonOffset]}
+        >
           <Text style={styles.homeLabel}>Go to Home</Text>
         </Pressable>
       </View>
@@ -195,6 +198,9 @@ const styles = StyleSheet.create({
     backgroundColor: "#1E7F4F",
     alignItems: "center",
     justifyContent: "center",
+  },
+  homeButtonOffset: {
+    transform: [{ translateX: 8 }],
   },
   homeLabel: {
     color: "#FFFFFF",
