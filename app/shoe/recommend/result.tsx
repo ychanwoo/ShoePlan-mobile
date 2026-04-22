@@ -66,9 +66,11 @@ export default function RecommendResultPage() {
                 source={{ uri: `${env.webBaseUrl}${item.image}` }}
                 style={styles.altImage}
               />
-              <Text numberOfLines={2} style={styles.altName}>
-                {item.name}
-              </Text>
+              <View style={styles.altNameBox}>
+                <Text numberOfLines={2} style={styles.altName}>
+                  {item.name}
+                </Text>
+              </View>
               <Text style={styles.altTag}>{item.tags[0]} 중심</Text>
             </View>
           ))}
@@ -165,14 +167,16 @@ const styles = StyleSheet.create({
     height: 96,
     borderRadius: 8,
   },
+  altNameBox: {
+    marginTop: 12,
+    height: 38,
+    justifyContent: "center",
+  },
   altName: {
     color: "#CBD5E1",
-    marginTop: 12,
-    minHeight: 38,
     textAlign: "center",
     fontSize: 13,
     lineHeight: 19,
-    textAlignVertical: "center",
   },
   altTag: {
     color: "#5e967a",
