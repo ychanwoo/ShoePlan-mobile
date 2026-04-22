@@ -6,6 +6,7 @@ import { Screen } from "@/components/common/Screen";
 import { theme } from "@/constants/theme";
 import { useAppState } from "@/providers/AppProvider";
 import { mobileFetch } from "@/services/mobileApi";
+import { calculateShoeLife } from "@/utils/calculateShoeLife";
 
 interface TrendItem {
   averageShoeAgeMonths: number;
@@ -22,10 +23,11 @@ interface TrendsResponse {
 }
 
 export default function ShoePage() {
-  const { token } = useAppState();
+  const { currentShoe, profile, token } = useAppState();
   const [trends, setTrends] = useState<TrendsResponse | null>(null);
   const [loadingTrends, setLoadingTrends] = useState(false);
   const [trendUnavailable, setTrendUnavailable] = useState(false);
+  const shoeLife = calculateShoeLife(profile, currentShoe);
 
   useEffect(() => {
     let mounted = true;
@@ -62,7 +64,12 @@ export default function ShoePage() {
         <Text style={styles.sectionTitle}>Current Running Trends</Text>
       </View>
 
-      <TrendChart loading={loadingTrends} trends={trends} unavailable={trendUnavailable} />
+      <TrendChart
+        loading={loadingTrends}
+        shoeLife={shoeLife}
+        trends={trends}
+        unavailable={trendUnavailable}
+      />
 
       <View style={styles.insightCard}>
         <View style={styles.sectionRow}>
@@ -73,12 +80,12 @@ export default function ShoePage() {
           <Text style={styles.insightCopy}>
             {trends?.insight ??
               (trendUnavailable
-                ? "트렌드 API 배포가 끝나면 Supabase 기반 비교 그래프가 자동으로 표시됩니다."
+                ? "현재 저장된 내 러닝화 정보로 수명 그래프를 먼저 보여주고 있어요. 배포가 끝나면 다른 러너 그룹 비교도 함께 표시됩니다."
                 : "ShoePlan 러너들의 월 주행거리와 러닝화 사용기간 데이터를 불러오고 있어요.")}
           </Text>
           <InsightRow
             label="분석 기준"
-            value={`${trends?.sampleSize ?? 0}명 러너`}
+            value={trends ? `${trends.sampleSize}명 러너` : "내 러닝화"}
             valueColor="#4ADE80"
           />
           <InsightRow
@@ -122,21 +129,43 @@ export default function ShoePage() {
 
 function TrendChart({
   loading,
+  shoeLife,
   trends,
   unavailable,
 }: {
   loading: boolean;
+  shoeLife: ReturnType<typeof calculateShoeLife>;
   trends: TrendsResponse | null;
   unavailable: boolean;
 }) {
   const items = trends?.trend ?? [];
   const maxAge = Math.max(1, ...items.map((item) => item.averageShoeAgeMonths));
+  const lifeItems =
+    shoeLife
+      ? [
+          {
+            color: theme.colors.primary,
+            label: "사용한 거리",
+            value: shoeLife.usedDistance,
+          },
+          {
+            color: "#7DD3FC",
+            label: "남은 거리",
+            value: shoeLife.remainingKilometers,
+          },
+        ]
+      : [];
+  const maxLifeDistance = Math.max(1, ...lifeItems.map((item) => item.value));
 
   return (
     <View style={styles.chartWrap}>
-      <Text style={styles.chartTitle}>월 주행거리별 평균 러닝화 사용기간</Text>
+      <Text style={styles.chartTitle}>
+        {items.length > 0 ? "월 주행거리별 평균 러닝화 사용기간" : "내 러닝화 수명 그래프"}
+      </Text>
       <Text style={styles.chartSubtitle}>
-        Supabase user_profile 기준 · 내 그룹은 초록색으로 표시
+        {items.length > 0
+          ? "내 그룹은 초록색으로 표시"
+          : "저장된 러닝화 정보로 계산한 현재 상태"}
       </Text>
 
       {loading ? (
@@ -163,6 +192,32 @@ function TrendChart({
                       styles.barFill,
                       item.isCurrent ? styles.barFillCurrent : null,
                       { width },
+                    ]}
+                  />
+                </View>
+              </View>
+            );
+          })}
+        </View>
+      ) : lifeItems.length > 0 ? (
+        <View style={styles.barList}>
+          {lifeItems.map((item) => {
+            const width = `${Math.max(8, (item.value / maxLifeDistance) * 100)}%` as `${number}%`;
+
+            return (
+              <View key={item.label} style={styles.barRow}>
+                <View style={styles.barHeader}>
+                  <Text style={styles.barLabel}>{item.label}</Text>
+                  <Text style={styles.barValue}>{item.value}km</Text>
+                </View>
+                <View style={styles.barTrack}>
+                  <View
+                    style={[
+                      styles.barFill,
+                      {
+                        backgroundColor: item.color,
+                        width,
+                      },
                     ]}
                   />
                 </View>
