@@ -174,7 +174,7 @@ const styles = StyleSheet.create({
   buttonRow: {
     flexDirection: "row",
     justifyContent: "center",
-    gap: 42,
+    gap: 58,
     marginTop: 6,
   },
   shareButton: {
