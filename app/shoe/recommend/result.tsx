@@ -31,14 +31,14 @@ export default function RecommendResultPage() {
 
   if (!result.bestMatch) {
     return (
-      <Screen title="Result" contentStyle={styles.content}>
+      <Screen showBackButton={false} title="Result" contentStyle={styles.content}>
         <Text style={styles.empty}>결과를 불러올 수 없습니다. 다시 시도해 주세요.</Text>
       </Screen>
     );
   }
 
   return (
-    <Screen title="Result" contentStyle={styles.content}>
+    <Screen showBackButton={false} title="Result" contentStyle={styles.content}>
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>🏆 Best Match</Text>
         <Text style={styles.bestName}>{result.bestMatch.name}</Text>
