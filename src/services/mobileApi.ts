@@ -65,6 +65,7 @@ export function buildProviderAuthUrl(
       client_id: env.kakaoClientId,
       redirect_uri: redirectUri,
       response_type: "code",
+      scope: "profile_nickname,profile_image",
       state,
     });
     return `https://kauth.kakao.com/oauth/authorize?${params.toString()}`;
