@@ -25,6 +25,7 @@ export default function ShoePage() {
   const { token } = useAppState();
   const [trends, setTrends] = useState<TrendsResponse | null>(null);
   const [loadingTrends, setLoadingTrends] = useState(false);
+  const [trendUnavailable, setTrendUnavailable] = useState(false);
 
   useEffect(() => {
     let mounted = true;
@@ -35,9 +36,14 @@ export default function ShoePage() {
 
       try {
         const data = await mobileFetch<TrendsResponse>("/api/mobile/trends", token);
-        if (mounted) setTrends(data);
-      } catch (error) {
-        console.error("Trend load error:", error);
+        if (mounted) {
+          setTrends(data);
+          setTrendUnavailable(false);
+        }
+      } catch {
+        if (mounted) {
+          setTrendUnavailable(true);
+        }
       } finally {
         if (mounted) setLoadingTrends(false);
       }
@@ -56,7 +62,7 @@ export default function ShoePage() {
         <Text style={styles.sectionTitle}>Current Running Trends</Text>
       </View>
 
-      <TrendChart loading={loadingTrends} trends={trends} />
+      <TrendChart loading={loadingTrends} trends={trends} unavailable={trendUnavailable} />
 
       <View style={styles.insightCard}>
         <View style={styles.sectionRow}>
@@ -66,7 +72,9 @@ export default function ShoePage() {
         <View style={styles.insightList}>
           <Text style={styles.insightCopy}>
             {trends?.insight ??
-              "ShoePlan 러너들의 월 주행거리와 러닝화 사용기간 데이터를 불러오고 있어요."}
+              (trendUnavailable
+                ? "트렌드 API 배포가 끝나면 Supabase 기반 비교 그래프가 자동으로 표시됩니다."
+                : "ShoePlan 러너들의 월 주행거리와 러닝화 사용기간 데이터를 불러오고 있어요.")}
           </Text>
           <InsightRow
             label="분석 기준"
@@ -115,9 +123,11 @@ export default function ShoePage() {
 function TrendChart({
   loading,
   trends,
+  unavailable,
 }: {
   loading: boolean;
   trends: TrendsResponse | null;
+  unavailable: boolean;
 }) {
   const items = trends?.trend ?? [];
   const maxAge = Math.max(1, ...items.map((item) => item.averageShoeAgeMonths));
@@ -163,7 +173,9 @@ function TrendChart({
       ) : (
         <View style={styles.chartEmpty}>
           <Text style={styles.chartEmptyText}>
-            아직 그래프로 볼 수 있는 러닝화 데이터가 부족합니다.
+            {unavailable
+              ? "트렌드 데이터를 준비 중입니다. 웹 API 배포 후 자동으로 연결됩니다."
+              : "아직 그래프로 볼 수 있는 러닝화 데이터가 부족합니다."}
           </Text>
         </View>
       )}

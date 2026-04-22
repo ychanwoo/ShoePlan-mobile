@@ -16,18 +16,24 @@ export function AppHeader({
   showBackButton = true,
 }: AppHeaderProps) {
   const router = useRouter();
-  const canGoBack = router.canGoBack();
 
   return (
     <View style={styles.wrapper}>
       <View style={styles.row}>
         <View style={styles.side}>
-          {showBackButton && canGoBack ? (
+          {showBackButton ? (
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="뒤로 가기"
               hitSlop={10}
-              onPress={() => router.back()}
+              onPress={() => {
+                if (router.canGoBack()) {
+                  router.back();
+                  return;
+                }
+
+                router.replace("/(tabs)/home");
+              }}
               style={styles.iconButton}
             >
               <Feather color={theme.colors.textMuted} name="chevron-left" size={24} />
