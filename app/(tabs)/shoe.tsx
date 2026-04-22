@@ -1,61 +1,32 @@
-import { useEffect, useState } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import { router } from "expo-router";
 import { Feather } from "@expo/vector-icons";
+import Svg, { Circle, Line, Rect, Text as SvgText } from "react-native-svg";
 import { Screen } from "@/components/common/Screen";
 import { theme } from "@/constants/theme";
 import { useAppState } from "@/providers/AppProvider";
-import { mobileFetch } from "@/services/mobileApi";
-import { calculateShoeLife } from "@/utils/calculateShoeLife";
 
-interface TrendItem {
-  averageShoeAgeMonths: number;
-  count: number;
-  isCurrent: boolean;
-  label: string;
-}
+const MONTHLY_DISTANCE_MAP: Record<string, number> = {
+  "50km 미만": 25,
+  "50~100km": 75,
+  "100~200km": 150,
+  "200~300km": 250,
+  "300km 이상": 350,
+};
 
-interface TrendsResponse {
-  currentDistance: string | null;
-  insight: string;
-  sampleSize: number;
-  trend: TrendItem[];
-}
+const SHOE_AGE_MAP: Record<string, number> = {
+  "0개월": 0,
+  "1개월": 1,
+  "3개월": 3,
+  "6개월": 6,
+  "9개월": 9,
+  "12개월": 12,
+  "18개월": 18,
+  "24개월 이상": 24,
+};
 
 export default function ShoePage() {
-  const { currentShoe, profile, token } = useAppState();
-  const [trends, setTrends] = useState<TrendsResponse | null>(null);
-  const [loadingTrends, setLoadingTrends] = useState(false);
-  const [trendUnavailable, setTrendUnavailable] = useState(false);
-  const shoeLife = calculateShoeLife(profile, currentShoe);
-
-  useEffect(() => {
-    let mounted = true;
-
-    const loadTrends = async () => {
-      if (!token) return;
-      setLoadingTrends(true);
-
-      try {
-        const data = await mobileFetch<TrendsResponse>("/api/mobile/trends", token);
-        if (mounted) {
-          setTrends(data);
-          setTrendUnavailable(false);
-        }
-      } catch {
-        if (mounted) {
-          setTrendUnavailable(true);
-        }
-      } finally {
-        if (mounted) setLoadingTrends(false);
-      }
-    };
-
-    loadTrends();
-    return () => {
-      mounted = false;
-    };
-  }, [token]);
+  const { currentShoe, profile } = useAppState();
 
   return (
     <Screen showBackButton={false} title="Shoe">
@@ -64,11 +35,10 @@ export default function ShoePage() {
         <Text style={styles.sectionTitle}>Current Running Trends</Text>
       </View>
 
-      <TrendChart
-        loading={loadingTrends}
-        shoeLife={shoeLife}
-        trends={trends}
-        unavailable={trendUnavailable}
+      <RunnerScatterPlot
+        monthlyDistance={resolveMonthlyDistance(profile)}
+        runningType={profile?.runningType ?? null}
+        shoeAgeMonths={resolveShoeAgeMonths(profile?.shoeAge ?? currentShoe?.notes ?? null)}
       />
 
       <View style={styles.insightCard}>
@@ -77,22 +47,9 @@ export default function ShoePage() {
           <Text style={styles.sectionTitle}>Trend Insight</Text>
         </View>
         <View style={styles.insightList}>
-          <Text style={styles.insightCopy}>
-            {trends?.insight ??
-              (trendUnavailable
-                ? "현재 저장된 내 러닝화 정보로 수명 그래프를 먼저 보여주고 있어요. 배포가 끝나면 다른 러너 그룹 비교도 함께 표시됩니다."
-                : "ShoePlan 러너들의 월 주행거리와 러닝화 사용기간 데이터를 불러오고 있어요.")}
-          </Text>
-          <InsightRow
-            label="분석 기준"
-            value={trends ? `${trends.sampleSize}명 러너` : "내 러닝화"}
-            valueColor="#4ADE80"
-          />
-          <InsightRow
-            label="내 그룹"
-            value={trends?.currentDistance ?? "데이터 입력 필요"}
-            valueColor="#7DD3FC"
-          />
+          <InsightRow label="20대 러너" value="디자인 · 경량감" valueColor="#4ADE80" />
+          <InsightRow label="30대 러너" value="안정형 · 쿠셔닝" valueColor="#FDE047" />
+          <InsightRow label="40대 이상" value="안정성 · 내구성" valueColor="#7DD3FC" />
         </View>
       </View>
 
@@ -127,113 +84,109 @@ export default function ShoePage() {
   );
 }
 
-function TrendChart({
-  loading,
-  shoeLife,
-  trends,
-  unavailable,
+function resolveMonthlyDistance(profile: ReturnType<typeof useAppState>["profile"]) {
+  if (!profile?.runningDistance) return null;
+  if (profile.runningDistance === "직접입력") {
+    return Number(profile.runningDistanceCustom ?? 0) || null;
+  }
+  return MONTHLY_DISTANCE_MAP[profile.runningDistance] ?? null;
+}
+
+function resolveShoeAgeMonths(value: string | null) {
+  if (!value) return null;
+  return SHOE_AGE_MAP[value] ?? null;
+}
+
+function RunnerScatterPlot({
+  monthlyDistance,
+  runningType,
+  shoeAgeMonths,
 }: {
-  loading: boolean;
-  shoeLife: ReturnType<typeof calculateShoeLife>;
-  trends: TrendsResponse | null;
-  unavailable: boolean;
+  monthlyDistance: number | null;
+  runningType: string | null;
+  shoeAgeMonths: number | null;
 }) {
-  const items = trends?.trend ?? [];
-  const maxAge = Math.max(1, ...items.map((item) => item.averageShoeAgeMonths));
-  const lifeItems =
-    shoeLife
-      ? [
-          {
-            color: theme.colors.primary,
-            label: "사용한 거리",
-            value: shoeLife.usedDistance,
-          },
-          {
-            color: "#7DD3FC",
-            label: "남은 거리",
-            value: shoeLife.remainingKilometers,
-          },
-        ]
-      : [];
-  const maxLifeDistance = Math.max(1, ...lifeItems.map((item) => item.value));
+  const hasPoint = monthlyDistance !== null && shoeAgeMonths !== null;
+  const width = 328;
+  const height = 190;
+  const left = 40;
+  const right = 18;
+  const top = 18;
+  const bottom = 32;
+  const plotWidth = width - left - right;
+  const plotHeight = height - top - bottom;
+  const normalizedDistance = Math.min(350, Math.max(0, monthlyDistance ?? 0));
+  const normalizedAge = Math.min(24, Math.max(0, shoeAgeMonths ?? 0));
+  const pointX = left + (normalizedDistance / 350) * plotWidth;
+  const pointY = top + plotHeight - (normalizedAge / 24) * plotHeight;
 
   return (
     <View style={styles.chartWrap}>
-      <Text style={styles.chartTitle}>
-        {items.length > 0 ? "월 주행거리별 평균 러닝화 사용기간" : "내 러닝화 수명 그래프"}
-      </Text>
-      <Text style={styles.chartSubtitle}>
-        {items.length > 0
-          ? "내 그룹은 초록색으로 표시"
-          : "저장된 러닝화 정보로 계산한 현재 상태"}
-      </Text>
+      <Text style={styles.chartTitle}>Runner Load Map</Text>
+      <Text style={styles.chartSubtitle}>월 주행거리와 신발 사용기간으로 보는 내 러닝 위치</Text>
 
-      {loading ? (
-        <View style={styles.chartLoading}>
-          <ActivityIndicator color={theme.colors.primary} />
-        </View>
-      ) : items.length > 0 ? (
-        <View style={styles.barList}>
-          {items.map((item) => {
-            const width =
-              `${Math.max(8, (item.averageShoeAgeMonths / maxAge) * 100)}%` as `${number}%`;
+      <Svg height={height} viewBox={`0 0 ${width} ${height}`} width="100%">
+        <Rect fill="rgba(34,197,94,0.08)" height={plotHeight} width={plotWidth * 0.42} x={left} y={top} />
+        <Rect fill="rgba(250,204,21,0.08)" height={plotHeight} width={plotWidth * 0.32} x={left + plotWidth * 0.42} y={top} />
+        <Rect fill="rgba(248,113,113,0.08)" height={plotHeight} width={plotWidth * 0.26} x={left + plotWidth * 0.74} y={top} />
 
-            return (
-              <View key={item.label} style={styles.barRow}>
-                <View style={styles.barHeader}>
-                  <Text style={styles.barLabel}>{item.label}</Text>
-                  <Text style={styles.barValue}>
-                    {item.averageShoeAgeMonths.toFixed(1)}개월 · {item.count}명
-                  </Text>
-                </View>
-                <View style={styles.barTrack}>
-                  <View
-                    style={[
-                      styles.barFill,
-                      item.isCurrent ? styles.barFillCurrent : null,
-                      { width },
-                    ]}
-                  />
-                </View>
-              </View>
-            );
-          })}
-        </View>
-      ) : lifeItems.length > 0 ? (
-        <View style={styles.barList}>
-          {lifeItems.map((item) => {
-            const width = `${Math.max(8, (item.value / maxLifeDistance) * 100)}%` as `${number}%`;
+        {[0, 1, 2, 3].map((index) => {
+          const y = top + (plotHeight / 3) * index;
+          return (
+            <Line
+              key={`h-${index}`}
+              stroke="rgba(203,213,225,0.13)"
+              strokeWidth="1"
+              x1={left}
+              x2={left + plotWidth}
+              y1={y}
+              y2={y}
+            />
+          );
+        })}
+        {[0, 1, 2, 3].map((index) => {
+          const x = left + (plotWidth / 3) * index;
+          return (
+            <Line
+              key={`v-${index}`}
+              stroke="rgba(203,213,225,0.1)"
+              strokeWidth="1"
+              x1={x}
+              x2={x}
+              y1={top}
+              y2={top + plotHeight}
+            />
+          );
+        })}
 
-            return (
-              <View key={item.label} style={styles.barRow}>
-                <View style={styles.barHeader}>
-                  <Text style={styles.barLabel}>{item.label}</Text>
-                  <Text style={styles.barValue}>{item.value}km</Text>
-                </View>
-                <View style={styles.barTrack}>
-                  <View
-                    style={[
-                      styles.barFill,
-                      {
-                        backgroundColor: item.color,
-                        width,
-                      },
-                    ]}
-                  />
-                </View>
-              </View>
-            );
-          })}
-        </View>
-      ) : (
-        <View style={styles.chartEmpty}>
-          <Text style={styles.chartEmptyText}>
-            {unavailable
-              ? "트렌드 데이터를 준비 중입니다. 웹 API 배포 후 자동으로 연결됩니다."
-              : "아직 그래프로 볼 수 있는 러닝화 데이터가 부족합니다."}
-          </Text>
-        </View>
-      )}
+        <Line stroke="rgba(203,213,225,0.36)" strokeWidth="1.4" x1={left} x2={left} y1={top} y2={top + plotHeight} />
+        <Line stroke="rgba(203,213,225,0.36)" strokeWidth="1.4" x1={left} x2={left + plotWidth} y1={top + plotHeight} y2={top + plotHeight} />
+
+        <SvgText fill="rgba(203,213,225,0.64)" fontSize="10" x={left} y={height - 8}>0km</SvgText>
+        <SvgText fill="rgba(203,213,225,0.64)" fontSize="10" x={left + plotWidth - 34} y={height - 8}>350km+</SvgText>
+        <SvgText fill="rgba(203,213,225,0.64)" fontSize="10" x="4" y={top + 6}>24개월</SvgText>
+        <SvgText fill="rgba(203,213,225,0.64)" fontSize="10" x="11" y={top + plotHeight}>0개월</SvgText>
+        <SvgText fill="rgba(203,213,225,0.7)" fontSize="10" x={left + 18} y={top + plotHeight - 10}>Light</SvgText>
+        <SvgText fill="rgba(203,213,225,0.7)" fontSize="10" x={left + plotWidth * 0.48} y={top + plotHeight - 10}>Steady</SvgText>
+        <SvgText fill="rgba(203,213,225,0.7)" fontSize="10" x={left + plotWidth * 0.79} y={top + plotHeight - 10}>Heavy</SvgText>
+
+        {hasPoint ? (
+          <>
+            <Line stroke="rgba(30,127,79,0.38)" strokeDasharray="4 5" strokeWidth="1.5" x1={pointX} x2={pointX} y1={top} y2={top + plotHeight} />
+            <Line stroke="rgba(30,127,79,0.38)" strokeDasharray="4 5" strokeWidth="1.5" x1={left} x2={left + plotWidth} y1={pointY} y2={pointY} />
+            <Circle cx={pointX} cy={pointY} fill="rgba(30,127,79,0.22)" r="15" />
+            <Circle cx={pointX} cy={pointY} fill={theme.colors.primary} r="7" stroke="#E5E7EB" strokeWidth="2" />
+          </>
+        ) : null}
+      </Svg>
+
+      <View style={styles.chartLegend}>
+        <Text style={styles.legendText}>
+          {hasPoint
+            ? `${monthlyDistance}km/month · ${shoeAgeMonths}개월 · ${runningType ?? "러닝 타입 미설정"}`
+            : "러닝 거리와 신발 사용기간을 입력하면 내 위치가 표시됩니다."}
+        </Text>
+      </View>
     </View>
   );
 }
@@ -284,55 +237,16 @@ const styles = StyleSheet.create({
     fontSize: 11,
     marginTop: 4,
   },
-  chartLoading: {
-    minHeight: 140,
-    alignItems: "center",
-    justifyContent: "center",
+  chartLegend: {
+    borderRadius: 12,
+    backgroundColor: "rgba(15,23,42,0.22)",
+    paddingHorizontal: 12,
+    paddingVertical: 9,
   },
-  chartEmpty: {
-    minHeight: 140,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  chartEmptyText: {
+  legendText: {
     color: theme.colors.textMuted,
-    fontSize: 13,
-    textAlign: "center",
-  },
-  barList: {
-    gap: 14,
-    marginTop: 18,
-  },
-  barRow: {
-    gap: 7,
-  },
-  barHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    gap: 12,
-  },
-  barLabel: {
-    color: "#E5E7EB",
     fontSize: 12,
-    fontWeight: "600",
-  },
-  barValue: {
-    color: theme.colors.textSubtle,
-    fontSize: 11,
-  },
-  barTrack: {
-    height: 10,
-    borderRadius: 999,
-    backgroundColor: "rgba(15,23,42,0.45)",
-    overflow: "hidden",
-  },
-  barFill: {
-    height: "100%",
-    borderRadius: 999,
-    backgroundColor: "rgba(125,211,252,0.72)",
-  },
-  barFillCurrent: {
-    backgroundColor: theme.colors.primary,
+    textAlign: "center",
   },
   insightCard: {
     backgroundColor: theme.colors.surface,

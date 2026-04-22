@@ -95,12 +95,10 @@ export default function ProfilePage() {
           <Text style={styles.fieldLabel}>Your Motto</Text>
           <View style={styles.mottoRow}>
             <TextInput
-              multiline
               onChangeText={setMotto}
               placeholder=""
               placeholderTextColor="#6B7280"
               style={styles.textArea}
-              textAlignVertical="center"
               value={motto}
             />
             <Pressable onPress={save} style={styles.saveButton}>
@@ -249,13 +247,13 @@ const styles = StyleSheet.create({
   },
   textArea: {
     width: 210,
-    minHeight: 70,
+    height: 70,
     borderRadius: 8,
     backgroundColor: theme.colors.surface,
     color: theme.colors.textMuted,
     textAlign: "center",
     paddingHorizontal: 12,
-    paddingVertical: 12,
+    paddingVertical: 0,
   },
   saveButton: {
     width: 56,

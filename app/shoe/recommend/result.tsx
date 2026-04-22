@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import {
+  ActivityIndicator,
   Image,
   Pressable,
   Share,
@@ -8,8 +9,8 @@ import {
   View,
 } from "react-native";
 import { router } from "expo-router";
-import { AppSplash } from "@/components/common/AppSplash";
 import { Screen } from "@/components/common/Screen";
+import { theme } from "@/constants/theme";
 import { env } from "@/lib/env";
 import { useAppState } from "@/providers/AppProvider";
 import { getRecommendations } from "@/utils/recommendShoes";
@@ -25,7 +26,7 @@ export default function RecommendResultPage() {
   }, []);
 
   if (isPreparing) {
-    return <AppSplash />;
+    return <RecommendationLoading />;
   }
 
   if (!result.bestMatch) {
@@ -91,7 +92,21 @@ export default function RecommendResultPage() {
   );
 }
 
+function RecommendationLoading() {
+  return (
+    <View style={styles.loadingWrap}>
+      <ActivityIndicator color={theme.colors.primary} size="large" />
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  loadingWrap: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: theme.colors.header,
+  },
   content: {
     paddingTop: 46,
     paddingBottom: 132,
