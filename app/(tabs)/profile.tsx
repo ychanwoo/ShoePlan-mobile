@@ -20,6 +20,11 @@ const PROVIDER_ICONS: Record<string, number> = {
   naver: require("../../assets/web/naver.png"),
 };
 
+function normalizeProfileImageUrl(url: string | null | undefined) {
+  if (!url) return null;
+  return url.replace(/^http:\/\//, "https://");
+}
+
 export default function ProfilePage() {
   const { profile, signOutUser, user, saveRunnerProfile } = useAppState();
   const [nickname, setNickname] = useState("");
@@ -27,6 +32,7 @@ export default function ProfilePage() {
   const [saving, setSaving] = useState(false);
   const [logoutOpen, setLogoutOpen] = useState(false);
   const [avatarFailed, setAvatarFailed] = useState(false);
+  const profileImageUrl = normalizeProfileImageUrl(user?.profile_image);
 
   useEffect(() => {
     setNickname(profile?.runnerNickname ?? "");
@@ -69,10 +75,10 @@ export default function ProfilePage() {
       contentStyle={styles.profileContent}
     >
       <View style={styles.profileHeader}>
-        {user?.profile_image && !avatarFailed ? (
+        {profileImageUrl && !avatarFailed ? (
           <Image
             onError={() => setAvatarFailed(true)}
-            source={{ uri: user.profile_image }}
+            source={{ uri: profileImageUrl }}
             style={styles.avatarImage}
           />
         ) : (
