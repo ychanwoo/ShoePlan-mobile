@@ -20,9 +20,32 @@ const PROVIDER_ICONS: Record<string, number> = {
   naver: require("../../assets/web/naver.png"),
 };
 
-function normalizeProfileImageUrl(url: string | null | undefined) {
-  if (!url) return null;
-  return url.replace(/^http:\/\//, "https://");
+const KAKAO_DEFAULT_PROFILE_URL =
+  "https://img1.kakaocdn.net/thumb/R640x640.q70/?fname=https%3A%2F%2Ft1.kakaocdn.net%2Faccount_images%2Fdefault_profile.jpeg";
+
+function normalizeProfileImageUrl(
+  url: string | null | undefined,
+  provider: string | null | undefined,
+) {
+  const fallbackUrl = provider === "kakao" ? KAKAO_DEFAULT_PROFILE_URL : null;
+  const trimmed = url?.trim();
+
+  if (!trimmed) return fallbackUrl;
+
+  let normalized = trimmed.replace(/^http:\/\//, "https://");
+
+  if (normalized.includes("kakaocdn.net/thumb") && normalized.includes("fname=")) {
+    const [baseUrl, query = ""] = normalized.split("?");
+    const params = new URLSearchParams(query);
+    const filename = params.get("fname");
+
+    if (filename) {
+      params.set("fname", filename.replace(/^http:\/\//, "https://"));
+      normalized = `${baseUrl}?${params.toString()}`;
+    }
+  }
+
+  return normalized;
 }
 
 export default function ProfilePage() {
@@ -32,7 +55,7 @@ export default function ProfilePage() {
   const [saving, setSaving] = useState(false);
   const [logoutOpen, setLogoutOpen] = useState(false);
   const [avatarFailed, setAvatarFailed] = useState(false);
-  const profileImageUrl = normalizeProfileImageUrl(user?.profile_image);
+  const profileImageUrl = normalizeProfileImageUrl(user?.profile_image, user?.provider);
 
   useEffect(() => {
     setNickname(profile?.runnerNickname ?? "");
@@ -41,7 +64,7 @@ export default function ProfilePage() {
 
   useEffect(() => {
     setAvatarFailed(false);
-  }, [user?.profile_image]);
+  }, [user?.profile_image, user?.provider]);
 
   const defaultNickname = useMemo(() => {
     if (!user?.oauth_id) return "Runner...";
