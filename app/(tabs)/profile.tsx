@@ -9,7 +9,7 @@ import {
   View,
 } from "react-native";
 import { Feather } from "@expo/vector-icons";
-import { Link } from "expo-router";
+import { Link, router } from "expo-router";
 import { Screen } from "@/components/common/Screen";
 import { theme } from "@/constants/theme";
 import { useAppState } from "@/providers/AppProvider";
@@ -156,6 +156,7 @@ export default function ProfilePage() {
                 onPress={async () => {
                   await signOutUser();
                   setLogoutOpen(false);
+                  router.replace("/login");
                 }}
                 style={styles.modalPrimary}
               >
