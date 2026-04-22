@@ -27,7 +27,6 @@ export default function HomePage() {
   if (!shoeLife) {
     return (
       <Screen
-        showBackButton={false}
         title="Home"
         rightSlot={infoButton}
       >
@@ -54,7 +53,6 @@ export default function HomePage() {
 
   return (
     <Screen
-      showBackButton={false}
       title="Home"
       rightSlot={infoButton}
       contentStyle={styles.content}

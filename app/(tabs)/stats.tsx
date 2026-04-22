@@ -95,7 +95,7 @@ export default function StatsPage() {
   };
 
   return (
-    <Screen scrollable={false} showBackButton={false} title="Stats">
+    <Screen scrollable={false} title="Stats">
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}

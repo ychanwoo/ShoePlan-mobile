@@ -29,7 +29,7 @@ export default function ShoePage() {
   const { currentShoe, profile } = useAppState();
 
   return (
-    <Screen showBackButton={false} title="Shoe">
+    <Screen title="Shoe">
       <View style={styles.sectionRow}>
         <Feather color={theme.colors.textMuted} name="bar-chart-2" size={20} />
         <Text style={styles.sectionTitle}>Current Running Trends</Text>

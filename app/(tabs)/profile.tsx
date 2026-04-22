@@ -93,7 +93,6 @@ export default function ProfilePage() {
 
   return (
     <Screen
-      showBackButton={false}
       title="Profile"
       contentStyle={styles.profileContent}
     >
