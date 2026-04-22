@@ -15,7 +15,7 @@ import { theme } from "@/constants/theme";
 import { useAppState } from "@/providers/AppProvider";
 
 const PROVIDER_ICONS: Record<string, number> = {
-  google: require("../../assets/web/google.png"),
+  google: require("../../assets/web/google-profile.png"),
   kakao: require("../../assets/web/kakao.png"),
   naver: require("../../assets/web/naver.png"),
 };
