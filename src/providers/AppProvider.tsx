@@ -448,9 +448,9 @@ export function AppProvider({ children }: PropsWithChildren) {
 
       const shoeLife = calculateShoeLife(profile, shoe);
       const wearSeverity =
-        !shoeLife || shoeLife.usagePercent >= 60
+        !shoeLife || shoeLife.usagePercent < 35
           ? "low"
-          : shoeLife.usagePercent >= 30
+          : shoeLife.usagePercent < 70
             ? "medium"
             : "high";
       const dominantWearSide = profile?.runningPlace?.startsWith("Track")
@@ -484,10 +484,6 @@ export function AppProvider({ children }: PropsWithChildren) {
       const next = [result, ...analyses].slice(0, 12);
       setAnalyses(next);
       await setAnalysisHistory(next);
-      Alert.alert(
-        "분석 완료",
-        "사진 업로드 흐름과 결과 카드는 바로 테스트할 수 있게 연결해두었습니다.",
-      );
       return result;
     },
   };
