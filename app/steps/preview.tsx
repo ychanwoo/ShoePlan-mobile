@@ -3,7 +3,11 @@ import { Image, Pressable, StyleSheet, Text, View } from "react-native";
 import { router } from "expo-router";
 import { theme } from "@/constants/theme";
 import { env } from "@/lib/env";
-import { getOnboardingDraft } from "@/storage/onboardingDraft";
+import {
+  getOnboardingDraft,
+  getPreviewShoe,
+  setPreviewShoe,
+} from "@/storage/onboardingDraft";
 import { calculateShoeLife } from "@/utils/calculateShoeLife";
 
 const SHOES = [
@@ -53,12 +57,24 @@ const SHOES = [
 
 export default function PreviewPage() {
   const [draft, setDraft] = useState<Record<string, string | number> | null>(null);
-  const [randomShoe] = useState(
-    SHOES[Math.floor(Math.random() * SHOES.length)],
-  );
+  const [previewShoe, setPreviewShoeState] = useState<string | null>(null);
 
   useEffect(() => {
     getOnboardingDraft<Record<string, string | number>>().then(setDraft);
+    getPreviewShoe()
+      .then(async (savedShoe) => {
+        const nextShoe =
+          savedShoe && SHOES.includes(savedShoe)
+            ? savedShoe
+            : SHOES[Math.floor(Math.random() * SHOES.length)];
+
+        setPreviewShoeState(nextShoe);
+
+        if (nextShoe !== savedShoe) {
+          await setPreviewShoe(nextShoe);
+        }
+      })
+      .catch(console.error);
   }, []);
 
   const shoeLife = useMemo(() => {
@@ -98,7 +114,7 @@ export default function PreviewPage() {
     );
   }, [draft]);
 
-  if (!shoeLife) {
+  if (!shoeLife || !previewShoe) {
     return <View style={styles.container} />;
   }
 
@@ -129,12 +145,12 @@ export default function PreviewPage() {
 
         <View style={styles.previewImageFrame}>
           <Image
-            source={{ uri: `${env.webBaseUrl}/preview-images/${randomShoe}.webp` }}
+            source={{ uri: `${env.webBaseUrl}/preview-images/${previewShoe}.webp` }}
             style={styles.previewImage}
           />
           <Image
             blurRadius={14}
-            source={{ uri: `${env.webBaseUrl}/preview-images/${randomShoe}.webp` }}
+            source={{ uri: `${env.webBaseUrl}/preview-images/${previewShoe}.webp` }}
             style={styles.previewBlurImage}
           />
           <View style={styles.previewTint} />
