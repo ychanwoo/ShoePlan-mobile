@@ -1,10 +1,10 @@
 export const theme = {
   colors: {
-    background: "#343C47",
+    background: "#2F3941",
     surface: "#242E35",
     surfaceMuted: "#1B242C",
     border: "#374151",
-    header: "#2F3A43",
+    header: "#2F3941",
     text: "#FFFFFF",
     textMuted: "#CBD5E1",
     textSubtle: "#94A3B8",

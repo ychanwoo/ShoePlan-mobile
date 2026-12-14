@@ -1,6 +1,9 @@
-import { PropsWithChildren, ReactNode } from "react";
+import { MobileTabs } from "./WebTabBar";
+import { useState, PropsWithChildren, ReactNode } from "react";
 import {
   KeyboardAvoidingView,
+  RefreshControl,
+  Alert,
   Platform,
   ScrollView,
   StyleProp,
@@ -14,6 +17,9 @@ import { AppHeader } from "@/components/common/AppHeader";
 import { theme } from "@/constants/theme";
 
 interface ScreenProps extends PropsWithChildren {
+  shoeTabs?: boolean;
+  onBack?: () => void;
+  onRefresh?: () => Promise<void>;
   title?: string;
   subtitle?: string;
   scrollable?: boolean;
@@ -24,6 +30,9 @@ interface ScreenProps extends PropsWithChildren {
 
 export function Screen({
   children,
+  onRefresh,
+  onBack,
+  shoeTabs,
   title,
   subtitle,
   scrollable = true,
@@ -31,15 +40,35 @@ export function Screen({
   contentStyle,
   showBackButton = true,
 }: ScreenProps) {
+  const [refreshing, setRefreshing] = useState(false);
   const body = scrollable ? (
     <ScrollView
+      removeClippedSubviews={false}
+      keyboardShouldPersistTaps="handled"
+      keyboardDismissMode="on-drag"
+      refreshControl={
+        onRefresh ? (
+          <RefreshControl
+            refreshing={refreshing}
+            tintColor="#9ee0b9"
+            onRefresh={() => {
+              setRefreshing(true);
+              onRefresh()
+                .catch(() => Alert.alert("새로고침 실패"))
+                .finally(() => setRefreshing(false));
+            }}
+          />
+        ) : undefined
+      }
       contentContainerStyle={[styles.content, contentStyle]}
       showsVerticalScrollIndicator={false}
     >
       {children}
     </ScrollView>
   ) : (
-    <View style={[styles.content, contentStyle]}>{children}</View>
+    <View style={[styles.content, { flex: 1, paddingBottom: 8 }, contentStyle]}>
+      {children}
+    </View>
   );
 
   return (
@@ -49,7 +78,12 @@ export function Screen({
         behavior={Platform.OS === "ios" ? "padding" : undefined}
       >
         {title ? (
-          <AppHeader rightSlot={rightSlot} showBackButton={showBackButton} title={title} />
+          <AppHeader
+            onBack={onBack}
+            rightSlot={rightSlot}
+            showBackButton={showBackButton}
+            title={title}
+          />
         ) : null}
         {subtitle ? (
           <View style={styles.leadBlock}>
@@ -58,6 +92,7 @@ export function Screen({
         ) : null}
         {body}
       </KeyboardAvoidingView>
+      {shoeTabs && <MobileTabs />}
     </SafeAreaView>
   );
 }
@@ -84,6 +119,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingTop: 20,
     gap: 16,
-    paddingBottom: 128,
+    paddingBottom: 48,
   },
 });
