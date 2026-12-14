@@ -1,3 +1,6 @@
+import { Redirect } from "expo-router";
+import { Progress } from "@/components/common/Controls";
+import { Alert } from "react-native";
 import { useState } from "react";
 import {
   Modal,
@@ -34,8 +37,9 @@ const PROS = [
   "통기성이 좋았다",
 ];
 
-export default function RecommendPage() {
-  const { currentShoe, profile, saveRunnerProfile, saveStats } = useAppState();
+function RecommendPage() {
+  const [busy, setBusy] = useState(false);
+  const { profile, saveStats } = useAppState();
   const [step, setStep] = useState(1);
   const [message, setMessage] = useState("");
   const [runningPlace, setRunningPlace] = useState(profile?.runningPlace ?? "");
@@ -57,32 +61,19 @@ export default function RecommendPage() {
     }
 
     if (step === 3) {
-      await saveRunnerProfile({
-        runnerNickname: profile?.runnerNickname ?? null,
-        motto: profile?.motto ?? null,
-        height: profile?.height ?? null,
-        weight: profile?.weight ?? null,
-        runningDistance: profile?.runningDistance ?? null,
-        runningDistanceCustom: profile?.runningDistanceCustom ?? null,
-        runningType: profile?.runningType ?? null,
-        runningPlace,
-        shoePros,
-        shoeCons,
-      });
-
-      await saveStats({
-        distance: profile?.runningDistance ?? null,
-        type: profile?.runningType ?? null,
-        brand: currentShoe?.brand ?? null,
-        model: currentShoe?.model ?? null,
-        shoeAge: profile?.shoeAge ?? null,
-        runningPlace,
-        shoePros,
-        shoeCons,
-        isRunning: profile?.isRunning ?? true,
-      });
-
-      router.push("/shoe/recommend/result" as never);
+      if (busy) return;
+      setBusy(true);
+      try {
+        await saveStats({ runningPlace, shoePros, shoeCons });
+        router.push("/shoe/recommend/result" as never);
+      } catch (e) {
+        Alert.alert(
+          "저장 실패",
+          e instanceof Error ? e.message : "다시 시도해 주세요.",
+        );
+      } finally {
+        setBusy(false);
+      }
       return;
     }
 
@@ -90,13 +81,18 @@ export default function RecommendPage() {
   };
 
   return (
-    <Screen scrollable={false} title="Recommend">
+    <Screen
+      shoeTabs
+      key={step}
+      onBack={step > 1 ? () => setStep(step - 1) : undefined}
+      scrollable={false}
+      title="Recommend"
+    >
       <ScrollView showsVerticalScrollIndicator={false}>
-        <Text style={styles.lead}>러닝 스타일에 맞는 추천을 위해 몇 가지만 선택해 주세요</Text>
-        <View style={styles.processRow}>
-          <Text style={styles.processTitle}>Process</Text>
-          <Text style={styles.processDots}>{`${"●".repeat(step)}${"○".repeat(3 - step)}`}</Text>
-        </View>
+        <Text style={styles.lead}>
+          러닝 스타일에 맞는 추천을 위해 몇 가지만 선택해 주세요
+        </Text>
+        <Progress step={step} total={3} />
 
         {step === 1 ? (
           <QuestionBlock
@@ -116,7 +112,10 @@ export default function RecommendPage() {
 
         {step === 2 ? (
           <QuestionBlock
-            lines={["현재 신고있는 러닝화에서", "아쉬운 점을 골라주세요 (복수 선택 가능)"]}
+            lines={[
+              "현재 신고있는 러닝화에서",
+              "아쉬운 점을 골라주세요 (복수 선택 가능)",
+            ]}
             title="Current Shoe - Cons"
           >
             {CONS.map((option) => (
@@ -138,7 +137,10 @@ export default function RecommendPage() {
 
         {step === 3 ? (
           <QuestionBlock
-            lines={["현재 신고있는 러닝화에서", "좋은 점을 골라주세요 (복수 선택 가능)"]}
+            lines={[
+              "현재 신고있는 러닝화에서",
+              "좋은 점을 골라주세요 (복수 선택 가능)",
+            ]}
             title="Current Shoe - Pros"
           >
             {PROS.map((option) => (
@@ -160,25 +162,40 @@ export default function RecommendPage() {
 
         <View style={styles.navigationRow}>
           {step > 1 ? (
-            <Pressable onPress={() => setStep((current) => current - 1)} style={styles.secondaryButton}>
+            <Pressable
+              onPress={() => setStep((current) => current - 1)}
+              style={styles.secondaryButton}
+            >
               <Text style={styles.secondaryButtonLabel}>← Prev</Text>
             </Pressable>
           ) : (
             <View />
           )}
-          <Pressable onPress={next} style={styles.primaryButton}>
+          <Pressable
+            disabled={busy}
+            onPress={next}
+            style={styles.primaryButton}
+          >
             <Text style={styles.primaryButtonLabel}>
-              {step === 3 ? "결과보기" : "Next →"}
+              {busy ? "저장 중…" : step === 3 ? "결과 보기" : "Next →"}
             </Text>
           </Pressable>
         </View>
       </ScrollView>
 
-      <Modal animationType="fade" transparent visible={Boolean(message)}>
+      <Modal
+        animationType="fade"
+        transparent
+        visible={Boolean(message)}
+        onRequestClose={() => setMessage("")}
+      >
         <Pressable onPress={() => setMessage("")} style={styles.modalOverlay}>
           <View style={styles.modalCard}>
             <Text style={styles.modalText}>{message}</Text>
-            <Pressable onPress={() => setMessage("")} style={styles.modalButton}>
+            <Pressable
+              onPress={() => setMessage("")}
+              style={styles.modalButton}
+            >
               <Text style={styles.modalButtonLabel}>확인</Text>
             </Pressable>
           </View>
@@ -354,3 +371,9 @@ const styles = StyleSheet.create({
     fontWeight: "600",
   },
 });
+
+export default function RecommendationRoute() {
+  const { loading, token } = useAppState();
+  if (loading) return null;
+  return token ? <RecommendPage /> : <Redirect href="/login" />;
+}
