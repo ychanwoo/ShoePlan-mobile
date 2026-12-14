@@ -1,5 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
-import { Image, Pressable, StyleSheet, Text, View } from "react-native";
+import {
+  Image,
+  ScrollView,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 import { router } from "expo-router";
 import { theme } from "@/constants/theme";
 import { env } from "@/lib/env";
@@ -8,59 +15,25 @@ import {
   getPreviewShoe,
   setPreviewShoe,
 } from "@/storage/onboardingDraft";
-import { calculateShoeLife } from "@/utils/calculateShoeLife";
+import { calculateShoeLife } from "@/utils/mileage";
 
-const SHOES = [
-  "nike-pegasus",
-  "nike-vomero",
-  "nike-zoomfly",
-  "nike-vaporfly",
-  "nike-alphafly",
-  "adidas-boston",
-  "adidas-adios-pro-3",
-  "adidas-evo-sl",
-  "adidas-adios-pro-4",
-  "adidas-supernova-rise",
-  "puma-velocity",
-  "puma-deviate",
-  "puma-deviate-elite",
-  "puma-fast-r-elite",
-  "nb-freshfoam",
-  "nb-sc-trainer",
-  "nb-rebel",
-  "nb-sc-elite",
-  "nb-sc-pacer",
-  "asics-kayano",
-  "asics-novablast",
-  "asics-superblast",
-  "asics-magicspeed",
-  "asics-metaspeed",
-  "mizuno-inspire",
-  "mizuno-neo-vista",
-  "mizuno-rebellion-flash-2",
-  "mizuno-rebellion-pro-2",
-  "hoka-bondi",
-  "hoka-clifton",
-  "hoka-mach-x-2",
-  "hoka-skyward-x",
-  "hoka-mach-6",
-  "hoka-rocket-x-2",
-  "saucony-endorphin-speed-4",
-  "saucony-endorphin-pro-4",
-  "saucony-endorphin-elite",
-  "on-cloudmonster",
-  "on-cloudmonster-hyper",
-  "on-cloudsurfer-max",
-  "on-cloudboom-max",
-  "on-cloudboom-strike",
-];
-
+import { SHOES_DB } from "@/data/shoes";
+import { Redirect } from "expo-router";
+const SHOES = SHOES_DB.map((shoe) => shoe.image);
 export default function PreviewPage() {
-  const [draft, setDraft] = useState<Record<string, string | number> | null>(null);
+  const [draft, setDraft] = useState<
+    import("@/utils/mileage").SessionShoeData | null
+  >(null);
   const [previewShoe, setPreviewShoeState] = useState<string | null>(null);
 
+  const [invalid, fail] = useState(false);
   useEffect(() => {
-    getOnboardingDraft<Record<string, string | number>>().then(setDraft);
+    getOnboardingDraft<import("@/utils/mileage").SessionShoeData>()
+      .then((data) => {
+        if (data?.shoeModel) setDraft(data);
+        else fail(true);
+      })
+      .catch(() => fail(true));
     getPreviewShoe()
       .then(async (savedShoe) => {
         const nextShoe =
@@ -74,66 +47,51 @@ export default function PreviewPage() {
           await setPreviewShoe(nextShoe);
         }
       })
-      .catch(console.error);
+      .catch(() => fail(true));
   }, []);
 
   const shoeLife = useMemo(() => {
     if (!draft?.shoeBrand || !draft?.shoeModel) return null;
 
-    return calculateShoeLife(
-      {
-        userId: "draft",
-        email: null,
-        runnerNickname: null,
-        motto: null,
-        height: Number(draft.height ?? 0),
-        weight: Number(draft.weight ?? 0),
-        runningDistance: String(draft.runningDistance ?? ""),
-        runningDistanceCustom: draft.runningDistanceCustom
-          ? Number(draft.runningDistanceCustom)
-          : null,
-        runningType: String(draft.runningType ?? ""),
-        runningPlace: null,
-        shoePros: [],
-        shoeCons: [],
-        shoeAge: String(draft.shoeAge ?? ""),
-        isRunning: true,
-        onboardingCompleted: false,
-      },
-      {
-        id: "draft",
-        userId: "draft",
-        brand: String(draft.shoeBrand),
-        model: String(draft.shoeModel),
-        purchaseDate: new Date().toISOString().slice(0, 10),
-        initialMileage: 0,
-        currentMileage: 0,
-        notes: String(draft.shoeAge ?? ""),
-        isActive: true,
-      },
-    );
+    return calculateShoeLife(draft);
   }, [draft]);
 
+  if (invalid) return <Redirect href="/start" />;
   if (!shoeLife || !previewShoe) {
     return <View style={styles.container} />;
   }
 
-  const exceeded = shoeLife.remainingMonths === 0 && shoeLife.usagePercent === 0;
+  const exceeded =
+    shoeLife.remainingMonths === 0 && shoeLife.usagePercent === 0;
 
   return (
-    <View style={styles.container}>
-      <Image source={require("../../assets/web/logo.png")} style={styles.logo} />
+    <ScrollView
+      style={{ backgroundColor: theme.colors.background }}
+      contentContainerStyle={styles.container}
+    >
+      <Image
+        source={require("../../assets/web/logo.png")}
+        style={styles.logo}
+      />
 
       <Text style={styles.heading}>현재 러닝화 상태</Text>
 
-      <View style={[styles.resultBanner, exceeded ? styles.resultBannerExceeded : null]}>
+      <View
+        style={[
+          styles.resultBanner,
+          exceeded ? styles.resultBannerExceeded : null,
+        ]}
+      >
         <Text style={styles.resultText}>
           {exceeded ? (
             <Text style={styles.exceeded}>권장 수명을 초과했습니다</Text>
           ) : (
             <>
               교체까지 약
-              <Text style={styles.resultNumber}> {shoeLife.remainingMonths} </Text>
+              <Text style={styles.resultNumber}>
+                {" "}
+                {shoeLife.remainingMonths}{" "}
+              </Text>
               <Text>개월</Text>
             </>
           )}
@@ -141,16 +99,18 @@ export default function PreviewPage() {
       </View>
 
       <View style={styles.previewArea}>
-        <Text style={styles.previewCopy}>당신의 러닝 스타일에 딱 맞는 러닝화 추천</Text>
+        <Text style={styles.previewCopy}>
+          당신의 러닝 스타일에 딱 맞는 러닝화 추천
+        </Text>
 
         <View style={styles.previewImageFrame}>
           <Image
-            source={{ uri: `${env.webBaseUrl}/preview-images/${previewShoe}.webp` }}
+            source={{ uri: `${env.webBaseUrl}${previewShoe}` }}
             style={styles.previewImage}
           />
           <Image
             blurRadius={14}
-            source={{ uri: `${env.webBaseUrl}/preview-images/${previewShoe}.webp` }}
+            source={{ uri: `${env.webBaseUrl}${previewShoe}` }}
             style={styles.previewBlurImage}
           />
           <View style={styles.previewTint} />
@@ -162,7 +122,9 @@ export default function PreviewPage() {
         </View>
 
         <View style={styles.previewTextBlock}>
-          <Text style={styles.previewTitle}>나랑 잘 맞는 러닝화는 무엇일까?</Text>
+          <Text style={styles.previewTitle}>
+            나랑 잘 맞는 러닝화는 무엇일까?
+          </Text>
           <Text style={styles.previewBody}>
             기존 러닝화 수명 관리부터{"\n"}
             <Text style={styles.previewHighlight}>딱 맞는 러닝화 추천</Text>
@@ -172,18 +134,19 @@ export default function PreviewPage() {
       </View>
 
       <Pressable onPress={() => router.push("/login")} style={styles.button}>
-        <Text style={styles.buttonLabel}>3초 만에 시작하고 결과 보기 →</Text>
+        <Text style={styles.buttonLabel}>로그인하고 결과 저장하기 →</Text>
       </Pressable>
-    </View>
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
-    flex: 1,
+    flexGrow: 1,
+    paddingBottom: 38,
     backgroundColor: theme.colors.background,
     paddingHorizontal: 12,
-    paddingTop: 20,
+    paddingTop: 48,
     alignItems: "center",
   },
   logo: {
