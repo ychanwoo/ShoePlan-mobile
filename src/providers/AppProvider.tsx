@@ -1,20 +1,22 @@
 import {
+  getAnalysisHistory,
+  setAnalysisHistory,
+} from "@/storage/analysisHistory";
+import type { OutsoleAnalysis } from "@/types/domain";
+import { calculateShoeLife } from "@/utils/calculateShoeLife";
+
+import {
   createContext,
   PropsWithChildren,
   useContext,
   useEffect,
-  useMemo,
+  useRef,
   useState,
 } from "react";
 import * as WebBrowser from "expo-web-browser";
-import { Alert, Linking } from "react-native";
-import {
-  buildProviderAuthUrl,
-  extractAuthCallbackPayload,
-  getAuthRedirectUri,
-  mobileFetch,
-  Provider,
-} from "@/services/mobileApi";
+import { Alert, AppState } from "react-native";
+import { ApiError, mobileFetch, post, Provider } from "@/services/mobileApi";
+import type { ShoeProfile, SessionShoeData } from "@/utils/mileage";
 import {
   clearMobileToken,
   getLastLoggedInProvider,
@@ -26,17 +28,7 @@ import {
   clearOnboardingDraft,
   getOnboardingDraft,
 } from "@/storage/onboardingDraft";
-import {
-  getAnalysisHistory,
-  setAnalysisHistory,
-} from "@/storage/analysisHistory";
-import {
-  OutsoleAnalysis,
-  ProfileFormInput,
-  RunnerProfile,
-  RunningShoe,
-} from "@/types/domain";
-import { calculateShoeLife } from "@/utils/calculateShoeLife";
+import { ProfileFormInput, RunnerProfile, RunningShoe } from "@/types/domain";
 
 WebBrowser.maybeCompleteAuthSession();
 
@@ -49,7 +41,7 @@ interface WebUser {
   provider: string;
 }
 
-interface UserProfileRow {
+interface UserProfileRow extends ShoeProfile {
   oauth_id: string;
   runner_nickname: string | null;
   motto: string | null;
@@ -76,71 +68,40 @@ interface ApiMeResponse {
   user: WebUser | null;
 }
 
-interface ApiProfileResponse {
-  profile: UserProfileRow;
-  success: boolean;
-}
-
-interface SurveyDraft {
-  height?: number;
-  weight?: number;
-  runningDistance?: string;
-  runningDistanceCustom?: string;
-  runningType?: string;
-  shoeBrand?: string;
-  shoeModel?: string;
-  shoeAge?: string;
-}
-
-interface SaveStatsPayload {
-  distance: string | null;
-  type: string | null;
-  brand: string | null;
-  model: string | null;
-  shoeAge: string | null;
-  runningPlace: string | null;
-  shoePros: string[];
-  shoeCons: string[];
-  isRunning: boolean;
-}
-
+type SurveyDraft = SessionShoeData & { completed?: boolean; surveyId?: string };
+type ManagedShoe = {
+  id: string;
+  shoe_brand: string;
+  shoe_model: string;
+  nickname: string | null;
+  is_running: boolean;
+};
 interface AppContextValue {
+  analyses: OutsoleAnalysis[];
+  runOutsoleAnalysis: (params: {
+    imageUri: string;
+    shoe: RunningShoe | null;
+  }) => Promise<OutsoleAnalysis>;
+
   token: string | null;
   user: WebUser | null;
+  row: UserProfileRow | null;
   profile: RunnerProfile | null;
   loading: boolean;
-  isRefreshing: boolean;
+  authenticating: boolean;
   isSyncingDraft: boolean;
-  analyses: OutsoleAnalysis[];
+  shoes: ManagedShoe[];
   currentShoe: RunningShoe | null;
   lastLoggedInProvider: string | null;
   startOauthLogin: (provider: Provider) => Promise<void>;
   signOutUser: () => Promise<void>;
   refreshAll: () => Promise<void>;
   saveRunnerProfile: (input: ProfileFormInput) => Promise<void>;
-  saveStats: (payload: SaveStatsPayload) => Promise<void>;
-  runOutsoleAnalysis: (params: {
-    imageUri: string;
-    shoe: RunningShoe | null;
-  }) => Promise<OutsoleAnalysis>;
+  saveStats: (body: Record<string, unknown>) => Promise<void>;
+  manageShoe: (body: Record<string, unknown>) => Promise<void>;
+  completeSurvey: (draft: SurveyDraft) => Promise<void>;
 }
-
 const AppContext = createContext<AppContextValue | null>(null);
-
-function normalizeProvider(provider: string | null | undefined): Provider | null {
-  if (provider === "google" || provider === "kakao" || provider === "naver") {
-    return provider;
-  }
-
-  return null;
-}
-
-function toNullableNumber(value: number | string | null | undefined) {
-  if (value === null || value === undefined || value === "") return null;
-  const next = typeof value === "number" ? value : Number(value);
-  return Number.isFinite(next) ? next : null;
-}
-
 function profileFromWeb(
   user: WebUser | null,
   row: UserProfileRow | null,
@@ -172,7 +133,9 @@ function shoeFromProfile(row: UserProfileRow | null): RunningShoe | null {
   if (!row?.shoe_brand || !row?.shoe_model) return null;
 
   return {
-    id: `${row.oauth_id}:${row.shoe_brand}:${row.shoe_model}`,
+    id:
+      row.active_shoe_id ??
+      `${row.oauth_id}:${row.shoe_brand}:${row.shoe_model}`,
     userId: row.oauth_id,
     brand: row.shoe_brand,
     model: row.shoe_model,
@@ -189,260 +152,140 @@ function shoeFromProfile(row: UserProfileRow | null): RunningShoe | null {
   };
 }
 
-function buildRunnerProfilePayload(input: ProfileFormInput) {
-  return {
-    runner_nickname: input.runnerNickname,
-    motto: input.motto,
-    height: input.height,
-    weight: input.weight,
-    running_distance: input.runningDistance,
-    running_distance_custom: input.runningDistanceCustom,
-    running_type: input.runningType,
-    running_place: input.runningPlace,
-    shoe_pros: input.shoePros,
-    shoe_cons: input.shoeCons,
-  };
-}
-
 export function AppProvider({ children }: PropsWithChildren) {
   const [token, setToken] = useState<string | null>(null);
+  const active = useRef<string | null>(null);
   const [user, setUser] = useState<WebUser | null>(null);
-  const [profileRow, setProfileRow] = useState<UserProfileRow | null>(null);
+  const [row, setRow] = useState<UserProfileRow | null>(null);
   const [analyses, setAnalyses] = useState<OutsoleAnalysis[]>([]);
   const [loading, setLoading] = useState(true);
-  const [isRefreshing, setIsRefreshing] = useState(false);
-  const [isSyncingDraft, setIsSyncingDraft] = useState(false);
-  const [lastLoggedInProvider, setLastProvider] = useState<string | null>(null);
-
-  const profile = useMemo(
-    () => profileFromWeb(user, profileRow),
-    [user, profileRow],
-  );
-  const currentShoe = useMemo(() => shoeFromProfile(profileRow), [profileRow]);
-
-  const resetAuthState = async () => {
-    await clearMobileToken();
+  const [isSyncingDraft, setSync] = useState(false);
+  const [lastLoggedInProvider, setLast] = useState<string | null>(null);
+  const [authenticating, setAuth] = useState(false);
+  const [shoes, setShoes] = useState<ManagedShoe[]>([]);
+  const generation = useRef(0);
+  const reset = async () => {
+    generation.current++;
+    active.current = null;
     setToken(null);
+    setRow(null);
     setUser(null);
-    setProfileRow(null);
+    setShoes([]);
+    setAnalyses([]);
+    await clearMobileToken();
   };
-
-  const refreshAllWithToken = async (nextToken: string) => {
-    setIsRefreshing(true);
-
+  const refresh = async (key: string) => {
+    const id = ++generation.current;
     try {
-      const data = await mobileFetch<ApiMeResponse>("/api/mobile/me", nextToken);
-
-      setToken(nextToken);
+      const [data, list] = await Promise.all([
+        mobileFetch<ApiMeResponse>("/api/me", key),
+        mobileFetch<{ shoes: ManagedShoe[]; activeShoeId: string | null }>(
+          "/api/user-shoes",
+          key,
+        ),
+      ]);
+      if (id !== generation.current) return;
+      if (
+        !data.user ||
+        (data.profile?.active_shoe_id ?? null) !== list.activeShoeId
+      )
+        throw new Error("신발 정보가 변경됐어요. 다시 불러와 주세요.");
+      active.current = key;
       setUser(data.user);
-      setProfileRow(data.profile);
-      return data;
-    } finally {
-      setLoading(false);
-      setIsRefreshing(false);
+      setRow(data.profile);
+      setShoes(list.shoes);
+      setToken(key);
+    } catch (e) {
+      if (
+        id === generation.current &&
+        e instanceof ApiError &&
+        e.status === 401
+      )
+        await reset();
+      throw e;
     }
   };
-
-  const saveRunnerProfileInternal = async (
-    nextToken: string,
-    input: ProfileFormInput,
-  ) => {
-    return mobileFetch<ApiProfileResponse>(
-      "/api/mobile/profile-save",
-      nextToken,
-      {
-        method: "POST",
-        body: JSON.stringify(buildRunnerProfilePayload(input)),
-      },
-    );
-  };
-
-  const saveStatsInternal = async (
-    nextToken: string,
-    payload: SaveStatsPayload,
-  ) => {
-    return mobileFetch<ApiProfileResponse>("/api/mobile/update-stats", nextToken, {
-      method: "POST",
-      body: JSON.stringify(payload),
+  useEffect(() => {
+    getAnalysisHistory().then(setAnalyses).catch(console.error);
+    getLastLoggedInProvider()
+      .then(setLast)
+      .catch(() => {});
+    getMobileToken()
+      .then((key) => (key ? refresh(key) : undefined))
+      .catch((e) => {
+        if (e.status !== 401)
+          Alert.alert("연결을 확인해 주세요", e.message, [
+            { text: "닫기" },
+            {
+              text: "다시 시도",
+              onPress: () =>
+                getMobileToken()
+                  .then((key) => (key ? refresh(key) : undefined))
+                  .catch(() => Alert.alert("다시 로그인해 주세요.")),
+            },
+          ]);
+      })
+      .finally(() => setLoading(false));
+    const listener = AppState.addEventListener("change", (state) => {
+      if (state === "active" && active.current)
+        refresh(active.current).catch(() => {});
     });
-  };
-
-  const syncDraftIfNeeded = async (
-    nextToken: string,
-    baseProfileRow: UserProfileRow | null,
-  ) => {
-    const draft = await getOnboardingDraft<SurveyDraft>();
-    if (!draft) return;
-
-    setIsSyncingDraft(true);
-
+    return () => listener.remove();
+  }, []);
+  const save = async (path: string, payload: unknown) => {
+    if (!token) throw new Error("로그인이 필요합니다.");
     try {
-      await saveRunnerProfileInternal(nextToken, {
-        runnerNickname: baseProfileRow?.runner_nickname ?? null,
-        motto: baseProfileRow?.motto ?? null,
-        height: toNullableNumber(draft.height),
-        weight: toNullableNumber(draft.weight),
-        runningDistance: draft.runningDistance ?? null,
-        runningDistanceCustom: toNullableNumber(draft.runningDistanceCustom),
-        runningType: draft.runningType ?? null,
-        runningPlace: baseProfileRow?.running_place ?? null,
-        shoePros: baseProfileRow?.shoe_pros ?? [],
-        shoeCons: baseProfileRow?.shoe_cons ?? [],
+      await post(path, token, payload);
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 409) await refresh(token);
+      if (e instanceof ApiError && e.status === 401) await reset();
+      throw e;
+    }
+    if (active.current === token) await refresh(token);
+  };
+  const syncSurvey = async (key: string, draft: SurveyDraft) => {
+    if (!draft.completed) return;
+    setSync(true);
+    try {
+      const { profile } = await mobileFetch<ApiMeResponse>("/api/me", key);
+      let applyToExisting;
+      if (profile?.shoe_model) {
+        const same =
+          profile.shoe_model === draft.shoeModel &&
+          profile.shoe_brand === draft.shoeBrand;
+        const confirmed = await new Promise<boolean>((resolve) =>
+          Alert.alert(
+            same ? "현재 신발에 적용할까요?" : "러닝화를 추가할까요?",
+            same
+              ? "누적 거리와 휴식 상태는 유지하고 설문 설정을 반영합니다."
+              : "기존 신발을 보관하고 설문에 입력한 신발을 추가합니다.",
+            [
+              { text: "기존 정보 유지", onPress: () => resolve(false) },
+              { text: same ? "적용" : "추가", onPress: () => resolve(true) },
+            ],
+          ),
+        );
+        if (!confirmed) {
+          await clearOnboardingDraft();
+          return;
+        }
+        applyToExisting = {
+          updatedAt: profile.updated_at,
+          shoeId: profile.active_shoe_id,
+        };
+      }
+      await post("/api/syncSession", key, {
+        sessionData: JSON.stringify(draft),
+        applyToExisting,
       });
-
-      await saveStatsInternal(nextToken, {
-        distance: draft.runningDistance ?? null,
-        type: draft.runningType ?? null,
-        brand: draft.shoeBrand ?? null,
-        model: draft.shoeModel ?? null,
-        shoeAge: draft.shoeAge ?? null,
-        runningPlace: baseProfileRow?.running_place ?? null,
-        shoePros: baseProfileRow?.shoe_pros ?? [],
-        shoeCons: baseProfileRow?.shoe_cons ?? [],
-        isRunning: true,
-      });
-
       await clearOnboardingDraft();
     } finally {
-      setIsSyncingDraft(false);
+      setSync(false);
     }
   };
-
-  const completeAuthFromUrl = async (
-    url: string,
-    fallbackProvider?: Provider,
-  ) => {
-    const params = extractAuthCallbackPayload(url);
-
-    if (params.errorDescription) {
-      throw new Error(params.errorDescription);
-    }
-
-    if (!params.mobileToken) {
-      throw new Error("앱 로그인 토큰을 받지 못했습니다.");
-    }
-
-    const nextProvider =
-      params.provider ?? fallbackProvider ?? normalizeProvider(lastLoggedInProvider);
-
-    await setMobileToken(params.mobileToken);
-
-    if (nextProvider) {
-      await setLastLoggedInProvider(nextProvider);
-      setLastProvider(nextProvider);
-    }
-
-    const data = await refreshAllWithToken(params.mobileToken);
-    await syncDraftIfNeeded(params.mobileToken, data.profile);
-    await refreshAllWithToken(params.mobileToken);
-  };
-
-  useEffect(() => {
-    getLastLoggedInProvider().then(setLastProvider).catch(console.error);
-    getAnalysisHistory().then(setAnalyses).catch(console.error);
-
-    const bootstrap = async () => {
-      const storedToken = await getMobileToken();
-
-      if (!storedToken) {
-        setLoading(false);
-        return;
-      }
-
-      try {
-        await refreshAllWithToken(storedToken);
-      } catch (error) {
-        console.error(error);
-        await resetAuthState();
-        setLoading(false);
-      }
-    };
-
-    bootstrap().catch((error) => {
-      console.error(error);
-      setLoading(false);
-    });
-
-    const handleDeepLink = async ({ url }: { url: string }) => {
-      if (!url.includes("auth-callback")) return;
-
-      try {
-        await completeAuthFromUrl(url);
-      } catch (error) {
-        const message =
-          error instanceof Error
-            ? error.message
-            : "로그인 처리 중 오류가 발생했습니다.";
-        Alert.alert("로그인 실패", message);
-      }
-    };
-
-    const subscription = Linking.addEventListener("url", handleDeepLink);
-    Linking.getInitialURL().then((url) => {
-      if (url) handleDeepLink({ url }).catch(console.error);
-    });
-
-    return () => {
-      subscription.remove();
-    };
-  }, []);
-
+  const profile = profileFromWeb(user, row);
   const value: AppContextValue = {
-    token,
-    user,
-    profile,
-    loading,
-    isRefreshing,
-    isSyncingDraft,
     analyses,
-    currentShoe,
-    lastLoggedInProvider,
-    startOauthLogin: async (provider) => {
-      const redirectTo = getAuthRedirectUri();
-      const authUrl = buildProviderAuthUrl(provider, redirectTo);
-
-      await setLastLoggedInProvider(provider);
-      setLastProvider(provider);
-
-      const result = await WebBrowser.openAuthSessionAsync(authUrl, redirectTo);
-      if (result.type === "cancel" || result.type === "dismiss") return;
-      if (result.type !== "success") {
-        throw new Error("로그인이 중단되었습니다.");
-      }
-
-      await completeAuthFromUrl(result.url, provider);
-    },
-    signOutUser: async () => {
-      if (token) {
-        await mobileFetch("/api/mobile/logout", token, {
-          method: "POST",
-        }).catch(console.error);
-      }
-
-      await resetAuthState();
-      setAnalyses([]);
-    },
-    refreshAll: async () => {
-      if (!token) {
-        await resetAuthState();
-        setLoading(false);
-        return;
-      }
-
-      await refreshAllWithToken(token);
-    },
-    saveRunnerProfile: async (input) => {
-      if (!token) throw new Error("로그인이 필요합니다.");
-
-      await saveRunnerProfileInternal(token, input);
-      await refreshAllWithToken(token);
-    },
-    saveStats: async (payload) => {
-      if (!token) throw new Error("로그인이 필요합니다.");
-
-      await saveStatsInternal(token, payload);
-      await refreshAllWithToken(token);
-    },
     runOutsoleAnalysis: async ({ imageUri, shoe }) => {
       if (!user) throw new Error("로그인이 필요합니다.");
 
@@ -486,13 +329,116 @@ export function AppProvider({ children }: PropsWithChildren) {
       await setAnalysisHistory(next);
       return result;
     },
-  };
 
+    token,
+    user,
+    profile,
+    row,
+    loading,
+    authenticating,
+    isSyncingDraft,
+    shoes,
+    currentShoe: shoeFromProfile(row),
+    lastLoggedInProvider,
+    refreshAll: async () => {
+      if (token) await refresh(token);
+    },
+    startOauthLogin: async (provider: Provider) => {
+      if (authenticating) return;
+      setAuth(true);
+      try {
+        const path = "/api/mobile/session";
+        const attempt = await post<{
+          verifier: string;
+          state: string;
+          url: string;
+        }>(path, null, { provider, action: "start" });
+        if (!attempt?.state || !attempt.verifier || !attempt.url) {
+          throw new Error(
+            "로그인 요청에 필요한 정보를 받지 못했어요. 다시 시도해 주세요.",
+          );
+        }
+        const result = await WebBrowser.openAuthSessionAsync(
+          attempt.url,
+          "shoeplanexpo://auth-callback",
+        );
+        if (result.type !== "success") return;
+        const callback = new URL(result.url);
+        if (callback.searchParams.get("error") === "cancelled") return;
+        const code = callback.searchParams.get("code");
+        if (
+          callback.protocol !== "shoeplanexpo:" ||
+          callback.host !== "auth-callback" ||
+          !code ||
+          callback.searchParams.get("state") !== attempt.state
+        )
+          throw new Error(
+            "인증이 취소되었거나 만료됐어요. 다시 시도해 주세요.",
+          );
+        const { token: key } = await post<{ token: string }>(path, null, {
+          provider,
+          action: "finish",
+          verifier: attempt.verifier,
+          state: attempt.state,
+          code,
+        });
+        if (!/^[A-Za-z0-9_-]{43}$/.test(key ?? "")) {
+          throw new Error(
+            "로그인 세션을 발급받지 못했어요. 다시 로그인해 주세요.",
+          );
+        }
+        await setMobileToken(key);
+        await setLastLoggedInProvider(provider);
+        setLast(provider);
+        const draft = await getOnboardingDraft<SurveyDraft>();
+        if (draft?.completed) {
+          try {
+            await syncSurvey(key, draft);
+          } catch (error) {
+            if (error instanceof ApiError && error.status === 401) {
+              await reset();
+              throw error;
+            }
+            Alert.alert(
+              "로그인은 완료됐지만 설문을 저장하지 못했어요",
+              "홈에서 등록 정보를 확인한 뒤 다시 시도해 주세요.",
+            );
+          }
+        }
+        await refresh(key);
+      } finally {
+        setAuth(false);
+      }
+    },
+    signOutUser: async () => {
+      if (token) await post("/api/logout", token, {});
+      await reset();
+      await clearOnboardingDraft();
+    },
+    saveRunnerProfile: (input: ProfileFormInput) =>
+      save("/api/profileSave", {
+        runner_nickname: input.runnerNickname,
+        motto: input.motto,
+      }),
+    saveStats: (payload: Record<string, unknown>) =>
+      save("/api/updateStats", {
+        expectedUpdatedAt: row?.updated_at,
+        expectedShoeId: row?.active_shoe_id,
+        ...payload,
+      }),
+    manageShoe: (payload: Record<string, unknown>) =>
+      save("/api/user-shoes", payload),
+    completeSurvey: async (draft: SurveyDraft) => {
+      if (token) {
+        await syncSurvey(token, draft);
+        await refresh(token);
+      }
+    },
+  };
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
 }
-
 export function useAppState() {
-  const context = useContext(AppContext);
-  if (!context) throw new Error("useAppState must be used inside AppProvider");
-  return context;
+  const ctx = useContext(AppContext);
+  if (!ctx) throw new Error("Missing AppProvider");
+  return ctx;
 }

@@ -1,126 +1,76 @@
-import * as ExpoLinking from "expo-linking";
 import { env } from "@/lib/env";
 
 export type Provider = "google" | "naver" | "kakao";
-
-export interface AuthCallbackPayload {
-  errorDescription: string | null;
-  mobileToken: string | null;
-  provider: Provider | null;
-}
-
-function normalizeUrl(url: string) {
-  const hashIndex = url.indexOf("#");
-  if (hashIndex === -1) return url;
-
-  const base = url.slice(0, hashIndex);
-  const hash = url.slice(hashIndex + 1);
-  return `${base}?${hash}`;
-}
-
-function getParam(value: string | string[] | null | undefined): string | null {
-  if (Array.isArray(value)) return value[0] ?? null;
-  return typeof value === "string" ? value : null;
-}
-
-function getProviderCallbackUrl(provider: Provider) {
-  return `${env.webBaseUrl.replace(/\/$/, "")}/auth/${provider}/callback`;
-}
-
-function encodeMobileState(provider: Provider, appRedirect: string) {
-  return encodeURIComponent(
-    JSON.stringify({
-      appRedirect,
-      nonce: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
-      provider,
-      source: "shoeplan-app",
-    }),
-  );
-}
-
-export function getAuthRedirectUri() {
-  return `${env.appScheme}://auth-callback`;
-}
-
-export function buildProviderAuthUrl(
-  provider: Provider,
-  appRedirect = getAuthRedirectUri(),
-) {
-  const redirectUri = getProviderCallbackUrl(provider);
-  const state = encodeMobileState(provider, appRedirect);
-
-  if (provider === "google") {
-    const params = new URLSearchParams({
-      client_id: env.googleClientId,
-      redirect_uri: redirectUri,
-      response_type: "code",
-      scope: "openid email profile",
-      state,
-    });
-    return `https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`;
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+    readonly retakeSides: string[] = [],
+  ) {
+    super(message);
   }
-
-  if (provider === "kakao") {
-    const params = new URLSearchParams({
-      client_id: env.kakaoClientId,
-      redirect_uri: redirectUri,
-      response_type: "code",
-      scope: "profile_nickname,profile_image",
-      state,
-    });
-    return `https://kauth.kakao.com/oauth/authorize?${params.toString()}`;
-  }
-
-  const params = new URLSearchParams({
-    client_id: env.naverClientId,
-    redirect_uri: redirectUri,
-    response_type: "code",
-    state,
-  });
-  return `https://nid.naver.com/oauth2.0/authorize?${params.toString()}`;
-}
-
-export function extractAuthCallbackPayload(url: string): AuthCallbackPayload {
-  const parsed = ExpoLinking.parse(normalizeUrl(url));
-  const provider = getParam(parsed.queryParams?.provider);
-
-  return {
-    errorDescription:
-      getParam(parsed.queryParams?.error_description) ??
-      getParam(parsed.queryParams?.error),
-    mobileToken: getParam(parsed.queryParams?.mobileToken),
-    provider:
-      provider === "google" || provider === "naver" || provider === "kakao"
-        ? provider
-        : null,
-  };
 }
 
 export async function mobileFetch<T>(
   path: string,
-  token: string,
+  token: string | null,
   init: RequestInit = {},
-) {
+): Promise<T> {
   const headers = new Headers(init.headers);
-  headers.set("Authorization", `Bearer ${token}`);
-
-  if (init.body && !headers.has("Content-Type")) {
+  if (token) headers.set("Authorization", "Bearer " + token);
+  if (typeof init.body === "string")
     headers.set("Content-Type", "application/json");
+  const controller = new AbortController();
+  const timer = setTimeout(
+    () => controller.abort(),
+    path === "/api/outsole/analyze"
+      ? 160000
+      : path === "/api/mobile/session"
+        ? 35000
+        : 22000,
+  );
+  try {
+    const res = await fetch(env.webBaseUrl + path, {
+      ...init,
+      headers,
+      credentials: "omit",
+      signal: controller.signal,
+    });
+    const data = await res.json().catch(() => null);
+    if (path === "/api/mobile/session" && res.status === 404) {
+      throw new ApiError(
+        "현재 서버에 앱 로그인 기능이 배포되지 않았어요. 서버 주소와 배포 상태를 확인해 주세요.",
+        404,
+      );
+    }
+    if (!res.ok || !data)
+      throw new ApiError(
+        data?.error ||
+          data?.message ||
+          (res.status === 413
+            ? "사진 용량이 커요. 작은 사진으로 다시 선택해 주세요."
+            : "서버 응답을 확인할 수 없어요. 잠시 후 다시 시도해 주세요."),
+        res.status,
+        data?.retakeSides,
+      );
+    return data;
+  } catch (e) {
+    if (e instanceof ApiError) throw e;
+    throw new ApiError(
+      controller.signal.aborted
+        ? "응답이 늦어지고 있어요. 잠시 후 다시 시도해 주세요."
+        : env.webBaseUrl === "http://localhost:3000"
+          ? "로컬 웹 서버에 연결하지 못했어요. ShoePlan 웹에서 npm run dev를 실행해 주세요."
+          : "인터넷 연결을 확인해 주세요.",
+      0,
+    );
+  } finally {
+    clearTimeout(timer);
   }
-
-  const response = await fetch(`${env.webBaseUrl.replace(/\/$/, "")}${path}`, {
-    ...init,
-    headers,
+}
+export function post<T>(path: string, token: string | null, body: unknown) {
+  return mobileFetch<T>(path, token, {
+    method: "POST",
+    body: JSON.stringify(body),
   });
-  const data = (await response.json().catch(() => null)) as T | null;
-
-  if (!response.ok) {
-    const message =
-      data && typeof data === "object" && "error" in data
-        ? String((data as { error?: unknown }).error)
-        : "ShoePlan 서버 요청에 실패했습니다.";
-    throw new Error(message);
-  }
-
-  return data as T;
 }

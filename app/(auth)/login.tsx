@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 import {
+  Alert,
+  ScrollView,
   ActivityIndicator,
   Image,
   Pressable,
@@ -16,12 +18,8 @@ type Provider = "google" | "naver" | "kakao";
 
 export default function LoginPage() {
   const insets = useSafeAreaInsets();
-  const {
-    token,
-    startOauthLogin,
-    lastLoggedInProvider,
-    isSyncingDraft,
-  } = useAppState();
+  const { token, startOauthLogin, lastLoggedInProvider, isSyncingDraft } =
+    useAppState();
   const [loading, setLoading] = useState<Provider | null>(null);
 
   useEffect(() => {
@@ -36,50 +34,81 @@ export default function LoginPage() {
     try {
       setLoading(provider);
       await startOauthLogin(provider);
+    } catch (e) {
+      Alert.alert(
+        "로그인 실패",
+        e instanceof Error ? e.message : "다시 시도해 주세요.",
+      );
     } finally {
       setLoading(null);
     }
   };
 
   return (
-    <View style={[styles.container, { paddingTop: Math.max(insets.top, 24) }]}>
-      <View style={styles.logoWrap}>
-        <Image source={require("../../assets/web/logo.png")} style={styles.logo} />
-      </View>
+    <View style={{ flex: 1, backgroundColor: theme.colors.background }}>
+      <ScrollView
+        contentContainerStyle={[
+          styles.container,
+          {
+            paddingTop: Math.max(insets.top, 24),
+            paddingBottom: Math.max(36, insets.bottom),
+          },
+        ]}
+      >
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="시작 화면으로 돌아가기"
+          style={{
+            alignSelf: "flex-start",
+            minHeight: 44,
+            justifyContent: "center",
+          }}
+          onPress={() =>
+            router.canGoBack() ? router.back() : router.replace("/start")
+          }
+        >
+          <Text style={{ color: theme.colors.textMuted }}>← 이전</Text>
+        </Pressable>
+        <View style={styles.logoWrap}>
+          <Image
+            source={require("../../assets/web/logo.png")}
+            style={styles.logo}
+          />
+        </View>
 
-      <Text style={styles.subtitle}>1분만에 로그인 하기</Text>
+        <Text style={styles.subtitle}>1분 만에 로그인하기</Text>
 
-      <View style={styles.buttons}>
-        <ProviderButton
-          active={loading === "kakao"}
-          backgroundColor="#FEE500"
-          icon={require("../../assets/web/kakao.png")}
-          isRecent={lastLoggedInProvider === "kakao"}
-          label="Login with Kakao"
-          onPress={() => login("kakao")}
-          textColor="#111827"
-        />
-        <ProviderButton
-          active={loading === "google"}
-          backgroundColor="#FFFFFF"
-          borderColor="#D1D5DB"
-          icon={require("../../assets/web/google.png")}
-          isRecent={lastLoggedInProvider === "google"}
-          label="Sign in with Google"
-          onPress={() => login("google")}
-          textColor="#111827"
-        />
-        <ProviderButton
-          active={loading === "naver"}
-          backgroundColor="#05AC4F"
-          icon={require("../../assets/web/naver.png")}
-          isRecent={lastLoggedInProvider === "naver"}
-          label="Login with Naver"
-          onPress={() => login("naver")}
-          textColor="#FFFFFF"
-        />
-      </View>
-
+        <View style={styles.buttons}>
+          <ProviderButton
+            active={loading === "kakao"}
+            backgroundColor="#FEE500"
+            icon={require("../../assets/web/kakao.png")}
+            isRecent={lastLoggedInProvider === "kakao"}
+            label="Login with Kakao"
+            onPress={() => login("kakao")}
+            textColor="#111827"
+          />
+          <ProviderButton
+            active={loading === "google"}
+            backgroundColor="#FFFFFF"
+            borderColor="#D1D5DB"
+            icon={require("../../assets/web/google.png")}
+            isRecent={lastLoggedInProvider === "google"}
+            label="Sign in with Google"
+            onPress={() => login("google")}
+            textColor="#111827"
+          />
+          <ProviderButton
+            active={loading === "naver"}
+            backgroundColor="#05AC4F"
+            icon={require("../../assets/web/naver.png")}
+            isRecent={lastLoggedInProvider === "naver"}
+            label="Login with Naver"
+            onPress={() => login("naver")}
+            textColor="#FFFFFF"
+          />
+        </View>
+      </ScrollView>
       {loading || isSyncingDraft ? (
         <View style={styles.loadingOverlay}>
           <View style={styles.loadingCard}>
@@ -154,16 +183,17 @@ function ProviderButton({
 
 const styles = StyleSheet.create({
   container: {
-    flex: 1,
+    flexGrow: 1,
     backgroundColor: theme.colors.background,
     paddingHorizontal: 20,
   },
   logoWrap: {
     alignItems: "center",
-    marginTop: 134,
+    marginTop: 8,
   },
   logo: {
-    width: 340,
+    width: "100%",
+    maxWidth: 340,
     height: 340,
     resizeMode: "contain",
   },
@@ -177,11 +207,13 @@ const styles = StyleSheet.create({
     width: "100%",
     alignItems: "center",
     marginTop: "auto",
-    marginBottom: 120,
+    paddingTop: 52,
+    marginBottom: 36,
     gap: 24,
   },
   buttonWrap: {
-    width: 300,
+    width: "100%",
+    maxWidth: 300,
   },
   recentBubbleWrap: {
     position: "absolute",
@@ -215,7 +247,7 @@ const styles = StyleSheet.create({
     transform: [{ rotate: "45deg" }],
   },
   button: {
-    height: 45,
+    minHeight: 48,
     borderRadius: 12,
     paddingHorizontal: 20,
     flexDirection: "row",
