@@ -1,226 +1,146 @@
-import {
-  Image,
-  Pressable,
-  Share,
-  StyleSheet,
-  Text,
-  View,
-} from "react-native";
-import { Feather } from "@expo/vector-icons";
-import { router } from "expo-router";
+import { useState, useCallback, useRef } from "react";
+import { Image, Text, View, Share, Alert } from "react-native";
+import { Redirect, router, useFocusEffect } from "expo-router";
 import { Screen } from "@/components/common/Screen";
-import { theme } from "@/constants/theme";
+import { Action, ui, Section } from "@/components/common/Controls";
 import { useAppState } from "@/providers/AppProvider";
-import { OutsoleAnalysis } from "@/types/domain";
-
-const WEAR_SIDE_LABEL: Record<OutsoleAnalysis["dominantWearSide"], string> = {
-  balanced: "균형",
-  inside: "안쪽",
-  outside: "바깥쪽",
-  unknown: "확인 중",
-};
-
-const WEAR_SEVERITY_LABEL: Record<OutsoleAnalysis["wearSeverity"], string> = {
-  high: "높음",
-  low: "낮음",
-  medium: "보통",
-};
-
-export default function OutsoleResultPage() {
-  const { analyses } = useAppState();
-  const result = analyses[0];
-
-  if (!result) {
-    return (
-      <Screen showBackButton={false} title="Result" contentStyle={styles.emptyContent}>
-        <Feather color="#94A3B8" name="alert-triangle" size={34} />
-        <Text style={styles.emptyText}>결과를 불러올 수 없습니다.</Text>
-        <Pressable
-          onPress={() => router.replace("/shoe/outsole" as never)}
-          style={styles.homeButton}
-        >
-          <Text style={styles.homeLabel}>다시 분석하기</Text>
-        </Pressable>
-      </Screen>
-    );
-  }
-
-  const shareResult = () => {
-    Share.share({
-      message: `ShoePlan 아웃솔 분석 결과: 마모 위치 ${WEAR_SIDE_LABEL[result.dominantWearSide]}, 마모 강도 ${WEAR_SEVERITY_LABEL[result.wearSeverity]}`,
-    });
-  };
-
+import { mobileFetch } from "@/services/mobileApi";
+import {
+  OUTSOLE_CLASS_LABEL as labels,
+  OUTSOLE_RESULT_COPY as copy,
+  OutsoleAnalysisResult,
+} from "@/lib/outsoleAnalysis";
+export default function Result() {
+  const { token } = useAppState();
+  const [result, set] = useState<OutsoleAnalysisResult | null>(null),
+    [message, report] = useState("결과를 불러오고 있어요.");
+  const refreshed = useRef(false),
+    generation = useRef(0);
+  const load = useCallback(async () => {
+    if (!token) return;
+    const request = ++generation.current;
+    try {
+      const data = await mobileFetch<{ result: OutsoleAnalysisResult | null }>(
+        "/api/outsole/result",
+        token,
+      );
+      if (request === generation.current) {
+        set(data.result);
+        report(data.result ? "" : "저장된 분석 결과가 없어요.");
+      }
+    } catch (e) {
+      if (request === generation.current)
+        report(e instanceof Error ? e.message : "다시 시도해 주세요.");
+    }
+  }, [token]);
+  useFocusEffect(
+    useCallback(() => {
+      refreshed.current = false;
+      void load();
+      return () => {
+        generation.current++;
+      };
+    }, [load]),
+  );
+  if (!token) return <Redirect href="/login" />;
   return (
-    <Screen showBackButton={false} title="Result" contentStyle={styles.content}>
-      <View style={styles.hero}>
-        <View style={styles.heroIcon}>
-          <Feather color={theme.colors.primary} name="zap" size={22} />
-        </View>
-        <Text style={styles.heroEyebrow}>Outsole Analysis</Text>
-        <Text style={styles.heroTitle}>아웃솔 분석 결과</Text>
-      </View>
-
-      {result.localImageUri ? (
-        <View style={styles.imageCard}>
-          <Image
-            source={{ uri: result.localImageUri }}
-            style={styles.resultImage}
+    <Screen shoeTabs title="Analysis Results" onRefresh={load}>
+      {!!message && <Text style={ui.muted}>{message}</Text>}
+      {result && (
+        <>
+          <View style={ui.panel}>
+            <View style={[ui.row, { alignItems: "flex-start" }]}>
+              {(["left", "right"] as const).map((side) => {
+                const { className, confidence } = result[side],
+                  url =
+                    side === "left"
+                      ? result.leftImageUrl
+                      : result.rightImageUrl;
+                return (
+                  <View
+                    key={side}
+                    style={{ flex: 1, alignItems: "center", gap: 9 }}
+                  >
+                    <Text style={ui.label}>
+                      {side === "left" ? "왼쪽" : "오른쪽"}
+                    </Text>
+                    <View
+                      style={[
+                        ui.panel,
+                        {
+                          padding: 6,
+                          width: "100%",
+                          aspectRatio: 0.7,
+                          justifyContent: "center",
+                        },
+                      ]}
+                    >
+                      {url ? (
+                        <Image
+                          source={{ uri: url, cache: "reload" }}
+                          resizeMode="contain"
+                          style={{ flex: 1 }}
+                          onError={() => {
+                            if (!refreshed.current) {
+                              refreshed.current = true;
+                              void load();
+                            } else
+                              report(
+                                "사진을 불러오지 못했어요. 아래로 당겨 다시 시도해 주세요.",
+                              );
+                          }}
+                        />
+                      ) : (
+                        <Text style={ui.muted}>사진 없음</Text>
+                      )}
+                    </View>
+                    <Text style={ui.title}>{labels[className]}</Text>
+                    {className !== "unknown" &&
+                      confidence !== null &&
+                      confidence >= 0 &&
+                      confidence <= 1 && (
+                        <Text style={ui.green}>
+                          신뢰도 {Math.round(confidence * 100)}%
+                        </Text>
+                      )}
+                    <Text style={ui.muted}>{copy[className]}</Text>
+                  </View>
+                );
+              })}
+            </View>
+          </View>
+          <Text style={ui.label}>결과 읽는 법</Text>
+          <Text style={ui.muted}>
+            사진 속 마모 패턴이 해당 판정에 얼마나 부합하는지 모델이 매긴
+            점수예요. 각도와 조명에 따라 달라질 수 있어요.
+          </Text>
+          <Action
+            label="다시 분석하기"
+            onPress={() => router.replace("/shoe/outsole")}
           />
-        </View>
-      ) : null}
-
-      <View style={styles.resultCard}>
-        <Text style={styles.resultTitle}>최근 분석 결과</Text>
-        <View style={styles.metricGrid}>
-          <View style={styles.metricBox}>
-            <Text style={styles.metricLabel}>마모 위치</Text>
-            <Text style={styles.metricValue}>
-              {WEAR_SIDE_LABEL[result.dominantWearSide]}
-            </Text>
-          </View>
-          <View style={styles.metricBox}>
-            <Text style={styles.metricLabel}>마모 강도</Text>
-            <Text style={styles.metricAccent}>
-              {WEAR_SEVERITY_LABEL[result.wearSeverity]}
-            </Text>
-          </View>
-        </View>
-        <Text style={styles.resultCopy}>{result.summary}</Text>
-        <Text style={styles.resultCopy}>{result.recommendation}</Text>
-      </View>
-
-      <View style={styles.buttonRow}>
-        <Pressable onPress={shareResult} style={styles.shareButton}>
-          <Text style={styles.shareLabel}>Share</Text>
-        </Pressable>
-        <Pressable
-          onPress={() => router.replace("/(tabs)/home")}
-          style={styles.homeButton}
-        >
-          <Text style={styles.homeLabel}>Go to Home</Text>
-        </Pressable>
-      </View>
+          <Action
+            label="공유하기"
+            secondary
+            onPress={() =>
+              Share.share({
+                message:
+                  "ShoePlan 밑창 분석\n왼쪽 " +
+                  labels[result.left.className] +
+                  " / 오른쪽 " +
+                  labels[result.right.className] +
+                  "\nhttps://shoeplan.vercel.app",
+              }).catch(() => Alert.alert("공유할 수 없어요."))
+            }
+          />
+        </>
+      )}
+      {!result && (
+        <Action
+          label="다시 분석하기"
+          secondary
+          onPress={() => router.replace("/shoe/outsole")}
+        />
+      )}
     </Screen>
   );
 }
-
-const styles = StyleSheet.create({
-  content: {
-    paddingTop: 28,
-    paddingBottom: 132,
-    gap: 20,
-  },
-  emptyContent: {
-    flexGrow: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 16,
-  },
-  emptyText: {
-    color: "#FFFFFF",
-    textAlign: "center",
-  },
-  hero: {
-    alignItems: "center",
-  },
-  heroIcon: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: "rgba(30,127,79,0.2)",
-    alignItems: "center",
-    justifyContent: "center",
-    marginBottom: 12,
-  },
-  heroEyebrow: {
-    color: "#94A3B8",
-    fontSize: 14,
-  },
-  heroTitle: {
-    color: "#FFFFFF",
-    fontSize: 20,
-    fontWeight: "700",
-    marginTop: 8,
-  },
-  imageCard: {
-    borderRadius: 18,
-    backgroundColor: theme.colors.surface,
-    padding: 16,
-  },
-  resultImage: {
-    width: "100%",
-    height: 232,
-    borderRadius: 16,
-  },
-  resultCard: {
-    backgroundColor: theme.colors.surface,
-    borderRadius: 18,
-    padding: 18,
-    gap: 14,
-  },
-  resultTitle: {
-    color: "#FFFFFF",
-    fontSize: 18,
-    fontWeight: "700",
-  },
-  metricGrid: {
-    flexDirection: "row",
-    gap: 12,
-  },
-  metricBox: {
-    flex: 1,
-    borderRadius: 16,
-    backgroundColor: "#1B242C",
-    padding: 16,
-  },
-  metricLabel: {
-    color: "#94A3B8",
-    fontSize: 12,
-  },
-  metricValue: {
-    color: "#FFFFFF",
-    fontSize: 18,
-    fontWeight: "600",
-    marginTop: 8,
-  },
-  metricAccent: {
-    color: theme.colors.primary,
-    fontSize: 18,
-    fontWeight: "600",
-    marginTop: 8,
-  },
-  resultCopy: {
-    color: "#FFFFFF",
-    lineHeight: 22,
-  },
-  buttonRow: {
-    flexDirection: "row",
-    justifyContent: "center",
-    gap: 58,
-    marginTop: 2,
-  },
-  shareButton: {
-    width: 116,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: "#6B7280",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  shareLabel: {
-    color: "#FFFFFF",
-  },
-  homeButton: {
-    minWidth: 116,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: theme.colors.primary,
-    alignItems: "center",
-    justifyContent: "center",
-    paddingHorizontal: 16,
-  },
-  homeLabel: {
-    color: "#FFFFFF",
-  },
-});

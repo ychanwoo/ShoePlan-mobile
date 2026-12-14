@@ -1,11 +1,4 @@
 import {
-  getAnalysisHistory,
-  setAnalysisHistory,
-} from "@/storage/analysisHistory";
-import type { OutsoleAnalysis } from "@/types/domain";
-import { calculateShoeLife } from "@/utils/calculateShoeLife";
-
-import {
   createContext,
   PropsWithChildren,
   useContext,
@@ -77,12 +70,6 @@ type ManagedShoe = {
   is_running: boolean;
 };
 interface AppContextValue {
-  analyses: OutsoleAnalysis[];
-  runOutsoleAnalysis: (params: {
-    imageUri: string;
-    shoe: RunningShoe | null;
-  }) => Promise<OutsoleAnalysis>;
-
   token: string | null;
   user: WebUser | null;
   row: UserProfileRow | null;
@@ -157,7 +144,6 @@ export function AppProvider({ children }: PropsWithChildren) {
   const active = useRef<string | null>(null);
   const [user, setUser] = useState<WebUser | null>(null);
   const [row, setRow] = useState<UserProfileRow | null>(null);
-  const [analyses, setAnalyses] = useState<OutsoleAnalysis[]>([]);
   const [loading, setLoading] = useState(true);
   const [isSyncingDraft, setSync] = useState(false);
   const [lastLoggedInProvider, setLast] = useState<string | null>(null);
@@ -171,7 +157,6 @@ export function AppProvider({ children }: PropsWithChildren) {
     setRow(null);
     setUser(null);
     setShoes([]);
-    setAnalyses([]);
     await clearMobileToken();
   };
   const refresh = async (key: string) => {
@@ -206,7 +191,6 @@ export function AppProvider({ children }: PropsWithChildren) {
     }
   };
   useEffect(() => {
-    getAnalysisHistory().then(setAnalyses).catch(console.error);
     getLastLoggedInProvider()
       .then(setLast)
       .catch(() => {});
@@ -283,56 +267,10 @@ export function AppProvider({ children }: PropsWithChildren) {
       setSync(false);
     }
   };
-  const profile = profileFromWeb(user, row);
-  const value: AppContextValue = {
-    analyses,
-    runOutsoleAnalysis: async ({ imageUri, shoe }) => {
-      if (!user) throw new Error("로그인이 필요합니다.");
-
-      const shoeLife = calculateShoeLife(profile, shoe);
-      const wearSeverity =
-        !shoeLife || shoeLife.usagePercent < 35
-          ? "low"
-          : shoeLife.usagePercent < 70
-            ? "medium"
-            : "high";
-      const dominantWearSide = profile?.runningPlace?.startsWith("Track")
-        ? "inside"
-        : profile?.runningPlace?.startsWith("Road")
-          ? "outside"
-          : "balanced";
-
-      const result: OutsoleAnalysis = {
-        id: `${Date.now()}`,
-        userId: user.oauth_id,
-        shoeId: shoe?.id ?? null,
-        imageUrl: null,
-        localImageUri: imageUri,
-        dominantWearSide,
-        wearSeverity,
-        confidence: 0.61,
-        summary:
-          wearSeverity === "high"
-            ? "누적 주행 거리와 현재 프로필 기준으로 마모가 꽤 진행된 상태로 추정됩니다."
-            : wearSeverity === "medium"
-              ? "즉시 교체 단계는 아니지만, 패턴 마모를 주기적으로 확인해보는 편이 좋습니다."
-              : "현재 저장된 러닝화 수명 정보 기준으로는 급격한 마모 징후가 크지 않은 편입니다.",
-        recommendation:
-          wearSeverity === "high"
-            ? "실제 아웃솔 사진을 밝은 곳에서 한 번 더 촬영해 비교하고, 교체 시기를 함께 검토해보세요."
-            : "같은 각도에서 주기적으로 촬영해 변화량을 비교하면 더 정확한 교체 타이밍을 잡을 수 있습니다.",
-        modelVersion: "shoeplan-mobile-heuristic-v1",
-      };
-
-      const next = [result, ...analyses].slice(0, 12);
-      setAnalyses(next);
-      await setAnalysisHistory(next);
-      return result;
-    },
-
+  const value = {
     token,
     user,
-    profile,
+    profile: profileFromWeb(user, row),
     row,
     loading,
     authenticating,
