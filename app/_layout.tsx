@@ -9,9 +9,7 @@ export default function RootLayout() {
       <Stack screenOptions={{ headerShown: false }}>
         <Stack.Screen name="index" />
         <Stack.Screen name="start" />
-        <Stack.Screen name="(auth)" />
         <Stack.Screen name="(tabs)" />
-        <Stack.Screen name="steps" />
         <Stack.Screen name="auth-callback" />
         <Stack.Screen name="shoe/outsole" />
         <Stack.Screen name="shoe/recommend/index" />

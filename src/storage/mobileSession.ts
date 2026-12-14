@@ -1,24 +1,21 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import * as SecureStore from "expo-secure-store";
 
-const MOBILE_TOKEN_KEY = "shoeplan:mobile-token";
-const LAST_LOGIN_KEY = "shoeplan:last-provider";
-
+const key = "shoeplan.session.v2";
 export async function getMobileToken() {
-  return AsyncStorage.getItem(MOBILE_TOKEN_KEY);
+  // Old bearer tokens and local image results are not scoped to the new session.
+  await AsyncStorage.multiRemove([
+    "shoeplan:mobile-token",
+    "shoeplan:analysis-history",
+  ]);
+  return SecureStore.getItemAsync(key);
 }
-
-export async function setMobileToken(token: string) {
-  await AsyncStorage.setItem(MOBILE_TOKEN_KEY, token);
-}
-
-export async function clearMobileToken() {
-  await AsyncStorage.removeItem(MOBILE_TOKEN_KEY);
-}
-
-export async function getLastLoggedInProvider() {
-  return AsyncStorage.getItem(LAST_LOGIN_KEY);
-}
-
-export async function setLastLoggedInProvider(provider: string) {
-  await AsyncStorage.setItem(LAST_LOGIN_KEY, provider);
-}
+export const setMobileToken = (token: string) =>
+  SecureStore.setItemAsync(key, token, {
+    keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
+  });
+export const clearMobileToken = () => SecureStore.deleteItemAsync(key);
+export const getLastLoggedInProvider = () =>
+  AsyncStorage.getItem("shoeplan:last-provider");
+export const setLastLoggedInProvider = (provider: string) =>
+  AsyncStorage.setItem("shoeplan:last-provider", provider);

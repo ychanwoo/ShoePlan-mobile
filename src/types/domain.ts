@@ -36,25 +36,6 @@ export interface RunningShoe {
   updatedAt?: string;
 }
 
-export type WearSide = "inside" | "outside" | "balanced" | "unknown";
-export type WearSeverity = "low" | "medium" | "high";
-
-export interface OutsoleAnalysis {
-  id: string;
-  userId: string;
-  shoeId: string | null;
-  imageUrl: string | null;
-  localImageUri?: string | null;
-  dominantWearSide: WearSide;
-  wearSeverity: WearSeverity;
-  confidence: number;
-  summary: string;
-  recommendation: string;
-  modelVersion: string;
-  rawOutput?: Record<string, unknown> | null;
-  createdAt?: string;
-}
-
 export interface NewShoeInput {
   brand: string;
   model: string;
@@ -103,24 +84,3 @@ export interface RecommendResult {
   alternatives: ShoeRecommendation[];
   reasonText: string;
 }
-
-export interface OutsoleModelInput {
-  imageUri: string;
-  publicImageUrl?: string | null;
-  profile: RunnerProfile | null;
-  shoe: RunningShoe | null;
-}
-
-export interface OutsoleModelOutput {
-  dominantWearSide: WearSide;
-  wearSeverity: WearSeverity;
-  confidence: number;
-  summary: string;
-  recommendation: string;
-  modelVersion: string;
-  rawOutput?: Record<string, unknown>;
-}
-
-export type OutsoleModelAdapter = (
-  input: OutsoleModelInput,
-) => Promise<OutsoleModelOutput>;

@@ -1,3 +1,4 @@
+import { Redirect } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
@@ -15,7 +16,7 @@ import { env } from "@/lib/env";
 import { useAppState } from "@/providers/AppProvider";
 import { getRecommendations } from "@/utils/recommendShoes";
 
-export default function RecommendResultPage() {
+function RecommendResultPage() {
   const { profile } = useAppState();
   const [isPreparing, setIsPreparing] = useState(true);
   const result = useMemo(() => getRecommendations(profile), [profile]);
@@ -31,14 +32,26 @@ export default function RecommendResultPage() {
 
   if (!result.bestMatch) {
     return (
-      <Screen showBackButton={false} title="Result" contentStyle={styles.content}>
-        <Text style={styles.empty}>결과를 불러올 수 없습니다. 다시 시도해 주세요.</Text>
+      <Screen
+        shoeTabs
+        showBackButton={false}
+        title="Result"
+        contentStyle={styles.content}
+      >
+        <Text style={styles.empty}>
+          결과를 불러올 수 없습니다. 다시 시도해 주세요.
+        </Text>
       </Screen>
     );
   }
 
   return (
-    <Screen showBackButton={false} title="Result" contentStyle={styles.content}>
+    <Screen
+      shoeTabs
+      showBackButton={false}
+      title="Result"
+      contentStyle={styles.content}
+    >
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>🏆 Best Match</Text>
         <Text style={styles.bestName}>{result.bestMatch.name}</Text>
@@ -81,7 +94,7 @@ export default function RecommendResultPage() {
         <Pressable
           onPress={() =>
             Share.share({
-              message: `ShoePlan 추천 결과: ${result.bestMatch?.name}`,
+              message: `ShoePlan 추천 결과 · ${result.bestMatch?.name}\nhttps://shoeplan.vercel.app`,
             })
           }
           style={styles.shareButton}
@@ -215,3 +228,9 @@ const styles = StyleSheet.create({
     color: "#FFFFFF",
   },
 });
+
+export default function RecommendationRoute() {
+  const { loading, token } = useAppState();
+  if (loading) return null;
+  return token ? <RecommendResultPage /> : <Redirect href="/login" />;
+}

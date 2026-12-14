@@ -1,41 +1,59 @@
+import { router } from "expo-router";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BottomTabBarProps } from "@react-navigation/bottom-tabs";
 import { Feather, MaterialCommunityIcons } from "@expo/vector-icons";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { theme } from "@/constants/theme";
 
-export function WebTabBar({ state, descriptors, navigation }: BottomTabBarProps) {
+export function WebTabBar({ state, navigation }: BottomTabBarProps) {
   return (
-    <View style={styles.wrapper}>
-      {state.routes.map((route, index) => {
-        const { options } = descriptors[route.key];
-        const label =
-          typeof options.tabBarLabel === "string"
-            ? options.tabBarLabel
-            : options.title ?? route.name;
-        const focused = state.index === index;
-        const color = focused ? theme.colors.primary : theme.colors.textMuted;
+    <MobileTabs
+      selected={state.routes[state.index].name}
+      go={(name) => navigation.navigate(name)}
+    />
+  );
+}
+export function MobileTabs({
+  selected = "shoe",
+  go,
+}: {
+  selected?: string;
+  go?: (name: string) => void;
+}) {
+  const insets = useSafeAreaInsets();
+  return (
+    <View
+      style={[styles.wrapper, { paddingBottom: Math.max(8, insets.bottom) }]}
+    >
+      {(["home", "stats", "shoe", "profile"] as const).map((name) => {
+        const label = name[0].toUpperCase() + name.slice(1);
+        const focused = selected === name;
+        const color = focused ? "#91d8b1" : theme.colors.textMuted;
 
         return (
           <Pressable
-            key={route.key}
-            accessibilityRole="button"
-            onPress={() => navigation.navigate(route.name)}
-            style={styles.tab}
+            key={name}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: focused }}
+            onPress={() =>
+              go ? go(name) : router.dismissTo(`/(tabs)/${name}`)
+            }
+            style={[styles.tab, focused && { backgroundColor: "#25433b" }]}
           >
-            {route.name === "home" ? (
+            {name === "home" ? (
               <Feather color={color} name="home" size={20} />
             ) : null}
-            {route.name === "stats" ? (
+            {name === "stats" ? (
               <Feather color={color} name="bar-chart-2" size={20} />
             ) : null}
-            {route.name === "shoe" ? (
+            {name === "shoe" ? (
               <MaterialCommunityIcons
                 color={color}
                 name="shoe-print"
                 size={21}
               />
             ) : null}
-            {route.name === "profile" ? (
+            {name === "profile" ? (
               <Feather color={color} name="user" size={20} />
             ) : null}
             <Text style={[styles.label, { color }]}>{label}</Text>
@@ -48,20 +66,22 @@ export function WebTabBar({ state, descriptors, navigation }: BottomTabBarProps)
 
 const styles = StyleSheet.create({
   wrapper: {
-    height: 87,
     backgroundColor: theme.colors.surface,
     flexDirection: "row",
     justifyContent: "space-around",
-    paddingTop: 12,
+    paddingTop: 7,
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: "rgba(255,255,255,0.04)",
   },
   tab: {
-    width: 74,
+    flex: 1,
+    marginHorizontal: 4,
+    borderRadius: 12,
+    paddingVertical: 7,
     alignItems: "center",
     gap: 6,
   },
   label: {
-    fontSize: 14,
+    fontSize: 12,
   },
 });

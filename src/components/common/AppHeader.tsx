@@ -5,6 +5,7 @@ import { useRouter } from "expo-router";
 import { theme } from "@/constants/theme";
 
 interface AppHeaderProps {
+  onBack?: () => void;
   title: string;
   rightSlot?: ReactNode;
   showBackButton?: boolean;
@@ -12,6 +13,7 @@ interface AppHeaderProps {
 
 export function AppHeader({
   title,
+  onBack,
   rightSlot,
   showBackButton = true,
 }: AppHeaderProps) {
@@ -27,6 +29,7 @@ export function AppHeader({
               accessibilityLabel="뒤로 가기"
               hitSlop={10}
               onPress={() => {
+                if (onBack) return onBack();
                 if (router.canGoBack()) {
                   router.back();
                   return;
@@ -36,7 +39,11 @@ export function AppHeader({
               }}
               style={styles.iconButton}
             >
-              <Feather color={theme.colors.textMuted} name="chevron-left" size={24} />
+              <Feather
+                color={theme.colors.textMuted}
+                name="chevron-left"
+                size={24}
+              />
             </Pressable>
           ) : null}
         </View>
@@ -45,9 +52,7 @@ export function AppHeader({
           {title}
         </Text>
 
-        <View style={[styles.side, styles.right]}>
-          {rightSlot}
-        </View>
+        <View style={[styles.side, styles.right]}>{rightSlot}</View>
       </View>
       <View style={styles.divider} />
     </View>
