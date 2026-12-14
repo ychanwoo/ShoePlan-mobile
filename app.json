@@ -5,10 +5,10 @@
     "version": "1.0.0",
     "orientation": "portrait",
     "scheme": "shoeplanexpo",
-    "icon": "./assets/icon.png",
+    "icon": "./assets/shoeplan.png",
     "userInterfaceStyle": "dark",
     "splash": {
-      "image": "./assets/splash-icon.png",
+      "image": "./assets/web/logo.png",
       "resizeMode": "contain",
       "backgroundColor": "#2F3941"
     },
@@ -17,9 +17,27 @@
       [
         "expo-splash-screen",
         {
-          "image": "./assets/splash-icon.png",
+          "image": "./assets/web/logo.png",
           "resizeMode": "contain",
-          "backgroundColor": "#2F3941"
+          "backgroundColor": "#2F3941",
+          "imageWidth": 240
+        }
+      ],
+      "expo-secure-store",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "러닝화 밑창을 촬영하기 위해 카메라를 사용합니다.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "밑창 분석에 사용할 사진을 선택합니다.",
+          "cameraPermission": "러닝화 밑창을 촬영하기 위해 카메라를 사용합니다.",
+          "microphonePermission": false
         }
       ]
     ],
@@ -30,12 +48,14 @@
     "android": {
       "package": "com.shoeplan.mobile",
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
-        "foregroundImage": "./assets/android-icon-foreground.png",
-        "backgroundImage": "./assets/android-icon-background.png",
-        "monochromeImage": "./assets/android-icon-monochrome.png"
+        "backgroundColor": "#2F3941",
+        "foregroundImage": "./assets/shoeplan.png"
       },
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "blockedPermissions": [
+        "android.permission.RECORD_AUDIO"
+      ],
+      "allowBackup": false
     },
     "experiments": {
       "typedRoutes": true
