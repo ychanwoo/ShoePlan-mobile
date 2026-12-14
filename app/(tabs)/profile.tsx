@@ -1,3 +1,4 @@
+import { Alert } from "react-native";
 import { useEffect, useMemo, useState } from "react";
 import {
   Image,
@@ -34,7 +35,10 @@ function normalizeProfileImageUrl(
 
   let normalized = trimmed.replace(/^http:\/\//, "https://");
 
-  if (normalized.includes("kakaocdn.net/thumb") && normalized.includes("fname=")) {
+  if (
+    normalized.includes("kakaocdn.net/thumb") &&
+    normalized.includes("fname=")
+  ) {
     const [baseUrl, query = ""] = normalized.split("?");
     const params = new URLSearchParams(query);
     const filename = params.get("fname");
@@ -55,7 +59,10 @@ export default function ProfilePage() {
   const [saving, setSaving] = useState(false);
   const [logoutOpen, setLogoutOpen] = useState(false);
   const [avatarFailed, setAvatarFailed] = useState(false);
-  const profileImageUrl = normalizeProfileImageUrl(user?.profile_image, user?.provider);
+  const profileImageUrl = normalizeProfileImageUrl(
+    user?.profile_image,
+    user?.provider,
+  );
 
   useEffect(() => {
     setNickname(profile?.runnerNickname ?? "");
@@ -86,16 +93,18 @@ export default function ProfilePage() {
         shoePros: profile?.shoePros ?? [],
         shoeCons: profile?.shoeCons ?? [],
       });
+    } catch (e) {
+      Alert.alert(
+        "저장 실패",
+        e instanceof Error ? e.message : "다시 시도해 주세요.",
+      );
     } finally {
       setSaving(false);
     }
   };
 
   return (
-    <Screen
-      title="Profile"
-      contentStyle={styles.profileContent}
-    >
+    <Screen title="Profile" contentStyle={styles.profileContent}>
       <View style={styles.profileHeader}>
         {profileImageUrl && !avatarFailed ? (
           <Image
@@ -115,18 +124,28 @@ export default function ProfilePage() {
                 source={PROVIDER_ICONS[user.provider]}
                 style={[
                   styles.avatarProviderIcon,
-                  user.provider === "kakao" ? styles.kakaoAvatarProviderIcon : null,
+                  user.provider === "kakao"
+                    ? styles.kakaoAvatarProviderIcon
+                    : null,
                 ]}
               />
             ) : null}
           </View>
         )}
         <View style={styles.profileCopy}>
-          <Text style={styles.nickname}>{user?.nickname || nickname || defaultNickname}</Text>
-          <Text style={styles.email}>{user?.email || "이메일 불러오기 일시적 오류"}</Text>
+          <Text style={styles.nickname}>
+            {profile?.runnerNickname ||
+              user?.nickname ||
+              nickname ||
+              defaultNickname}
+          </Text>
+          <Text style={styles.email}>{user?.email || "이메일 미제공"}</Text>
         </View>
         {user?.provider && PROVIDER_ICONS[user.provider] ? (
-          <Image source={PROVIDER_ICONS[user.provider]} style={styles.providerIcon} />
+          <Image
+            source={PROVIDER_ICONS[user.provider]}
+            style={styles.providerIcon}
+          />
         ) : null}
       </View>
 
@@ -153,8 +172,14 @@ export default function ProfilePage() {
               style={styles.textArea}
               value={motto}
             />
-            <Pressable onPress={save} style={styles.saveButton}>
-              <Text style={styles.saveButtonLabel}>{saving ? "..." : "Save"}</Text>
+            <Pressable
+              disabled={saving}
+              onPress={save}
+              style={styles.saveButton}
+            >
+              <Text style={styles.saveButtonLabel}>
+                {saving ? "..." : "Save"}
+              </Text>
             </Pressable>
           </View>
         </View>
@@ -174,14 +199,22 @@ export default function ProfilePage() {
           <View style={styles.linkDivider} />
           <Link href={"/service" as never} asChild>
             <Pressable style={styles.linkRow}>
-              <Feather color={theme.colors.textMuted} name="file-text" size={18} />
+              <Feather
+                color={theme.colors.textMuted}
+                name="file-text"
+                size={18}
+              />
               <Text style={styles.linkText}>Terms of Service</Text>
             </Pressable>
           </Link>
           <View style={styles.linkDivider} />
           <Link href={"/contact" as never} asChild>
             <Pressable style={styles.linkRow}>
-              <Feather color={theme.colors.textMuted} name="help-circle" size={18} />
+              <Feather
+                color={theme.colors.textMuted}
+                name="help-circle"
+                size={18}
+              />
               <Text style={styles.linkText}>Contact</Text>
             </Pressable>
           </Link>
@@ -190,23 +223,42 @@ export default function ProfilePage() {
 
       <View style={styles.sectionWrap}>
         <Text style={styles.sectionTitle}>Account</Text>
-        <Pressable onPress={() => setLogoutOpen(true)} style={styles.accountCard}>
+        <Pressable
+          onPress={() => setLogoutOpen(true)}
+          style={styles.accountCard}
+        >
           <Feather color={theme.colors.textMuted} name="log-out" size={24} />
           <Text style={styles.logoutText}>Log out</Text>
         </Pressable>
       </View>
 
-      <Modal animationType="fade" transparent visible={logoutOpen}>
+      <Modal
+        animationType="fade"
+        transparent
+        visible={logoutOpen}
+        onRequestClose={() => setLogoutOpen(false)}
+      >
         <View style={styles.modalOverlay}>
           <View style={styles.modalCard}>
             <Text style={styles.modalTitle}>로그아웃 하시겠습니까?</Text>
             <View style={styles.modalActions}>
-              <Pressable onPress={() => setLogoutOpen(false)} style={styles.modalSecondary}>
+              <Pressable
+                onPress={() => setLogoutOpen(false)}
+                style={styles.modalSecondary}
+              >
                 <Text style={styles.modalSecondaryLabel}>아니오</Text>
               </Pressable>
               <Pressable
                 onPress={async () => {
-                  await signOutUser();
+                  try {
+                    await signOutUser();
+                  } catch {
+                    Alert.alert(
+                      "로그아웃 실패",
+                      "연결을 확인하고 다시 시도해 주세요.",
+                    );
+                    return;
+                  }
                   setLogoutOpen(false);
                   router.replace("/login");
                 }}
@@ -299,7 +351,7 @@ const styles = StyleSheet.create({
     fontWeight: "300",
   },
   input: {
-    width: 210,
+    flex: 1,
     height: 40,
     borderRadius: 8,
     backgroundColor: theme.colors.surface,
@@ -313,7 +365,7 @@ const styles = StyleSheet.create({
     marginRight: 20,
   },
   textArea: {
-    width: 210,
+    flex: 1,
     height: 70,
     borderRadius: 8,
     backgroundColor: theme.colors.surface,
